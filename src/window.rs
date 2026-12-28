@@ -62,6 +62,7 @@ pub fn open(system: System, server: &str) -> Result<(), Error> {
             "The hub is a window, and there's no desktop here to show it.".to_owned(),
         ));
     }
+    pick::leave_address(&system)?;
     let window = Window::new(Hub::new(&folder, "Hub"), system, server)?;
     let mut watcher = window.hub.clone();
     let options = eframe::NativeOptions {
