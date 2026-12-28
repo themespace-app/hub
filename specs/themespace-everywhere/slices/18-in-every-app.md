@@ -33,14 +33,42 @@ Helix, SmartGit, GitComet, GNOME Text Editor, gedit (since version 50 it runs on
 compiled plugins, and one made for another version could take it down), bat, btop, cava, Starship, eza, GitUI, lazydocker and
 k9s (its plugins only run a program).
 
+## On its own, and with the hub
+
+Neovim's works this way, in [its own repository](https://github.com/themespace-app/themespace.nvim).
+The others still need the hub until they move to theirs.
+
+From 2026-12-28: "the plugin is compatible with the hub but also should work fully standalone. Like
+the VS Code one … imagine VS Code, but it uses ThemeSpace for the theme management". So a plugin
+needs nothing else installed, and somebody who never heard of the hub can use it.
+
+| | On its own | With the hub |
+| --- | --- | --- |
+| Themes | The ones ThemeSpace ships, inside the plugin | Those, and the person's own from the hub |
+| A pick changes | This app | The app's whole group |
+| It's kept | In the plugin's own file | By the hub |
+
+- **It asks the hub each time it opens**, and nobody has to choose. The hub leaves the path of its
+  program in `$XDG_DATA_HOME/themespace/program`. The plugin runs that one's `pick --app <app> --json`.
+  If there's no such file or program, or it ends with 3 because the app isn't in the hub, the plugin
+  works on its own. Any other failure is shown.
+- **Themes the app already has are in the list too**, where the app can say which those are: the ones
+  someone installed after what's worn now, and those the app came with after ours. Each looks like the others, with its colors, where those can be read without putting it on.
+  Picking one changes only this app, as ThemeSpace doesn't know its colors well enough for others.
+- **Installing it changes nothing.** The first pick does. "My own settings", last in the list once
+  something was picked, forgets the pick.
+- **The newest choice wins.** A pick made in the app on its own stays until the hub gives the app a
+  theme after it.
+
 ## What each does
 
 - It lists every theme, those worn now first, and finds one by typing where the app can. Each has its
   colors beside it, except where the app's own list can't show any: micro, Lazygit and OpenCode. Sublime
   Text shows those of the chosen one.
-- It says which other apps change too. Lazygit's title can only say it's for the whole group.
-- **A pick is for the whole group, at once, and nobody is asked**, as in VS Code. The hub says so,
-  with **Undo**, if it's open.
+- With the hub it says which other apps change too. Lazygit's title can only say it's for the whole
+  group.
+- **With the hub, a pick is for the whole group, at once, and nobody is asked**, as in VS Code. The
+  hub says so, with **Undo**, if it's open.
 - **It works while the hub is closed.** The apps in the group still change, and the hub knows when it
   opens.
 - A theme with only a light or a dark version is for that mode, and the other mode stays.
@@ -48,8 +76,13 @@ k9s (its plugins only run a program).
 
 ## Rules
 
-- **The plugin only shows.** It asks `themespace pick --app <app> --json` what there is, and says
-  `themespace pick <theme> --app <app>` when someone picks. Which files change is known in one place.
+- **`core` owns the colors.** What a plugin carries is written by `core`'s `scripts/plugin.ts`, from
+  the exporters the website uses. No plugin works out a color or a file format itself, and its checks
+  write those files again and compare.
+- **The part the hub installs is one of the repository's own files, unchanged.** It has the list and
+  asks the hub. What only the plugin on its own needs is beside it, and the hub doesn't bring that.
+- **Someone can have both.** The app then loads one of them. The hub writes only its own files, and
+  never takes out what someone installed.
 - The hub writes the plugin with the app's first theme and takes it out when the app leaves the hub.
   It says so before **Add**.
 - It never takes a key someone already uses. Where an app has a command line or palette, there's no
@@ -66,3 +99,7 @@ k9s (its plugins only run a program).
 `bench/plugins.py` opens the real app in a home of its own, opens ThemeSpace the
 way a person would, picks a theme, and looks whether the app and another one in its group changed.
 Then it takes the app off the hub and compares every settings file with what was there.
+
+Each plugin's own repository has a check that installs it as its README says, in the real app, in a
+home with no hub: it picks one of ours and one the app had, starts the app again, and goes back to
+the person's own settings.

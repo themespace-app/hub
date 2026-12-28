@@ -16,6 +16,10 @@ changed, since that breaks with every update and makes VS Code say it's corrupt.
   the extension gives VS Code's default.
 - **Light and dark each show their newest colors.** VS Code remembers a theme it isn't showing, so
   the extension writes it again when VS Code turns to it, which nothing outside VS Code can do.
+- **Themes VS Code already has are in the panel too**, under "Installed in VS Code": its own, and those of
+  other extensions. Each has a card with its colors, and says which one is on. Clicking one is the same
+  as picking it in VS Code's list: VS Code wears that extension's file, whole, and not a copy of ours.
+  With the hub, the other apps are asked about, as for any theme picked in VS Code's list.
 - It works in VSCodium too. Cursor takes the same extensions, but asks to log in first, so it
   hasn't been tried there.
 

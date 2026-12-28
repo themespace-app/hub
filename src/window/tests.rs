@@ -1132,6 +1132,18 @@ fn a_theme_picked_in_an_apps_plugin_is_for_the_whole_group_and_can_be_undone() {
     assert!(!says(&h, "picked in"));
 }
 
+#[test]
+fn plugins_find_the_hubs_program() {
+    let desk = Desk::new(&[]);
+    let system = desk.computer(&[]);
+    let place = system.data[0].join("themespace/program");
+    // One that was moved since.
+    crate::system::write(&place, "/gone/themespace").unwrap();
+    pick::leave_address(&system).unwrap();
+    let program = fs::read_to_string(place).unwrap();
+    assert!(Path::new(&program).is_file(), "{program}");
+}
+
 /// The hub hears of the first when the panel has the second on already.
 #[test]
 fn the_last_of_two_quick_picks_in_the_panel_is_the_one_that_stays() {

@@ -68,7 +68,7 @@ pub fn opens(app: &App) -> Option<&'static str> {
 
 /// This program, for the plugins to run. Nothing if its path can't be written in all of
 /// their languages.
-fn program() -> Option<String> {
+pub fn program() -> Option<String> {
     let path = env::var_os("APPIMAGE").map(PathBuf::from);
     let path = path.or_else(|| env::current_exe().ok())?;
     let path = path.to_str()?;
@@ -90,7 +90,8 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
     let files: Vec<(PathBuf, String)> = match app.id {
         "neovim" => vec![(
             config("nvim/plugin/themespace.lua"),
-            fill(include_str!("../plugins/neovim/themespace.lua")),
+            // As it is in its own repository, where it finds this program itself.
+            include_str!("../plugins/neovim/plugin/themespace.lua").to_owned(),
         )],
         "vim" => {
             // Beside its colors, where it looks.

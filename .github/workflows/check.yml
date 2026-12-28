@@ -34,7 +34,7 @@ jobs:
       - run: npm ci && npm run typecheck && npm test
         working-directory: cli
 
-  vscode-copy:
+  copies:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -42,3 +42,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/vscode.py --check
+      - run: python3 scripts/plugins.py --check
