@@ -1,6 +1,12 @@
 //! What ThemeSpace's plugins inside other apps ask: which themes there are, and to put
 //! one on. It works whether the hub's window is open or not.
-use std::{collections::BTreeMap, path::PathBuf, thread};
+use std::{
+    collections::BTreeMap,
+    io::{self, Write},
+    path::PathBuf,
+    process::ExitCode,
+    thread,
+};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
@@ -134,10 +140,38 @@ fn with(pair: Option<&Pair>, theme: &Theme, mode: Option<Appearance>) -> Pair {
     new
 }
 
-pub fn pick(s: &System, args: &Args) -> Result<(), Error> {
+/// What it ends with when the app isn't in the hub, so its plugin works on its own.
+const NOT_IN_HUB: u8 = 3;
+
+/// Where plugins find this program.
+fn address(s: &System) -> PathBuf {
+    s.data[0].join("themespace/program")
+}
+
+/// Leaves this program's path for the plugins.
+pub fn leave_address(s: &System) -> Result<(), Error> {
+    let Some(program) = crate::plugins::program() else {
+        return Ok(());
+    };
+    match system::read(&address(s))? {
+        Some(now) if now == program => Ok(()),
+        _ => system::write(&address(s), &program),
+    }
+}
+
+pub fn pick(s: &System, args: &Args) -> Result<ExitCode, Error> {
     let folder =
         Hub::folder().ok_or_else(|| Error("The hub only works on Linux for now.".to_owned()))?;
-    pick_in(s, &Hub::new(&folder, "Hub"), args)
+    let hub = Hub::new(&folder, "Hub");
+    if let Some([id]) = args.app.as_deref()
+        && let Err(error) = here(&hub.board()?, id)
+    {
+        let _ = writeln!(io::stderr(), "{error}");
+        return Ok(ExitCode::from(NOT_IN_HUB));
+    }
+    leave_address(s)?;
+    pick_in(s, &hub, args)?;
+    Ok(ExitCode::SUCCESS)
 }
 
 pub fn pick_in(s: &System, hub: &Hub, args: &Args) -> Result<(), Error> {

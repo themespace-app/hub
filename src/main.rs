@@ -201,8 +201,11 @@ fn start(args: &Args) -> Result<ExitCode, Error> {
         "logout" => log_out(&system, args.json),
         "whoami" => who(&system, args.json)?,
         "undo" => take_back(&system, args)?,
-        "hub" => window::open(system, args.server())?,
-        "pick" => pick::pick(&system, args)?,
+        "hub" => {
+            pick::leave_address(&system)?;
+            window::open(system, args.server())?;
+        }
+        "pick" => return pick::pick(&system, args),
         "catalog" => make_catalog(&system, args)?,
         _ => return problem(format!("There's no \"{command}\". Try: themespace --help")),
     }

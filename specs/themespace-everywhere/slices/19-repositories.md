@@ -8,7 +8,7 @@ part can be found, downloaded and changed on its own.
 | `core` | The theme format, its colors and exports, the built-in themes, the typefaces, and the React, egui and GPUI panels |
 | `website` | themespace.app |
 | `hub`, `browser-extension`, `vscode` | One each |
-| One for each app's plugin | The source of the plugin. The hub ships a fixed version of each |
+| One for each app's plugin, such as `themespace.nvim` | The plugin, which works without the hub too. The hub ships its main file from a fixed commit |
 
 ## How the others use core
 
@@ -32,6 +32,11 @@ website's image is also built without Git.
   commit in `data/vscode.json`. The hub's checks build it again and compare.
 - The VS Code extension's tests with the real hub need the hub's repository beside it, or its
   place in `THEMESPACE_HUB`.
+- The hub's copy of a plugin's file is made by `scripts/plugins.py`, from the commit in
+  `data/plugins.json`. The hub's checks compare them.
+- A plugin has no `core` submodule, since plugin managers would bring all of it. It has the commit in
+  `core.txt`, and its checks write its colors again from there. What each does is in
+  [18](18-in-every-app.md).
 - These specs live in the hub's repository.
 
 ## Steps
@@ -39,7 +44,8 @@ website's image is also built without Git.
 - [x] `website`
 - [x] `core`
 - [x] `hub`, `browser-extension`, `vscode`
-- [ ] The plugins
+- [x] `themespace.nvim`
+- [ ] The other plugins
 
 History moves with the files. The first repository stays at `hashimkarim/themespace`. Each part was cut with
 `git filter-repo`, keeping its folders and moving them to the top.
