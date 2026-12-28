@@ -29,7 +29,7 @@ The same program works from a terminal: `themespace apply nord --app ghostty,bat
 | Folder | What it is |
 | --- | --- |
 | [src](src/) | The hub and the `themespace` command, one program |
-| [plugins](plugins/), [zellij](zellij/) | What it adds inside other apps |
+| [plugins](plugins/) | What it adds inside other apps, copied from [their own repositories](https://github.com/themespace-app) |
 | [cli](cli/) | How the command line works, and its tests |
 | [bench](bench/) | Tries themes in the real apps, each in a home of its own |
 | [specs](specs/themespace-everywhere/) | What was decided, and why |

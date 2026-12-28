@@ -1,0 +1,9 @@
+{
+  "name": "themespace",
+  "version": "0.1.0",
+  "description": "/themespace picks a theme, for Claude Code alone or for every app in its group.",
+  "author": { "name": "ThemeSpace" },
+  "homepage": "https://themespace.app",
+  "repository": "https://github.com/themespace-app/claude-code-themespace",
+  "license": "MIT"
+}

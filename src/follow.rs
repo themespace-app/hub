@@ -941,8 +941,14 @@ pub mod tests {
             let had = opened(&s);
             follow(&s, app, Some(&pair("nord", "dracula"))).unwrap();
             assert!(all(&s.home) != had, "{}", app.id);
-            // Every place in a file was filled. Lazygit fills its own, with a dot.
+            // Every place in a file was filled. Lazygit fills its own, with a dot, and these two
+            // plugins carry the files they fill.
             for (path, text) in all(&s.home) {
+                if path.ends_with("plugins/zellij.wasm")
+                    || path.ends_with("plugins/themespace/main.js")
+                {
+                    continue;
+                }
                 let text = match app.id {
                     "lazygit" => text.replace("{{.", "").replace("{{ .", ""),
                     _ => text,

@@ -12,9 +12,10 @@ use super::{
     version,
 };
 use crate::{
-    files::{self, Json, map, mode_name, pretty},
+    files::{self, Json, map, mode_name},
     jsonc,
     system::{System, read},
+    templates,
 };
 
 /// What a file is called when an open app only watches the one it wears.
@@ -68,71 +69,15 @@ pub fn claude_file(s: &System) -> PathBuf {
 
 pub fn claude(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
     let shown = darkest(theme, mode)?;
-    let c = colors(theme, mode, shown)?;
-    let tint = |color: themespace::Color, much| c.background.mix(color, much);
-    let own = [
-        ("claude", c.accent),
-        ("claudeShimmer", c.accent.mix(c.foreground, 0.35)),
-        ("text", c.foreground),
-        ("inverseText", c.background),
-        ("inactive", c.muted),
-        ("inactiveShimmer", c.muted.mix(c.foreground, 0.35)),
-        ("subtle", c.border.mix(c.muted, 0.4)),
-        ("suggestion", c.accent),
-        ("permission", c.accent),
-        ("permissionShimmer", c.accent.mix(c.foreground, 0.35)),
-        ("remember", c.info),
-        ("success", c.success),
-        ("error", c.error),
-        ("warning", c.warning),
-        ("warningShimmer", c.warning.mix(c.foreground, 0.35)),
-        ("merged", c.chart5),
-        ("promptBorder", c.border.mix(c.muted, 0.5)),
-        ("promptBorderShimmer", c.muted),
-        ("planMode", c.info),
-        ("autoAccept", c.chart5),
-        ("bashBorder", c.accent3),
-        ("ide", c.info),
-        ("fastMode", c.warning),
-        ("fastModeShimmer", c.warning.mix(c.foreground, 0.35)),
-        ("diffAdded", tint(c.success, 0.2)),
-        ("diffRemoved", tint(c.error, 0.2)),
-        ("diffAddedDimmed", tint(c.success, 0.1)),
-        ("diffRemovedDimmed", tint(c.error, 0.1)),
-        ("diffAddedWord", tint(c.success, 0.4)),
-        ("diffRemovedWord", tint(c.error, 0.4)),
-        ("userMessageBackground", c.elevated),
-        ("userMessageBackgroundHover", c.hover),
-        ("bashMessageBackgroundColor", c.elevated),
-        ("memoryBackgroundColor", c.elevated),
-        ("selectionBg", c.selection),
-        ("composerSidebarBackground", c.surface),
-        ("rate_limit_fill", c.accent),
-        ("rate_limit_empty", c.border),
-        ("briefLabelYou", c.info),
-        ("briefLabelClaude", c.accent),
-        ("red_FOR_SUBAGENTS_ONLY", c.error),
-        ("green_FOR_SUBAGENTS_ONLY", c.success),
-        ("yellow_FOR_SUBAGENTS_ONLY", c.warning),
-        ("blue_FOR_SUBAGENTS_ONLY", c.ansi[4]),
-        ("purple_FOR_SUBAGENTS_ONLY", c.ansi[5]),
-        ("cyan_FOR_SUBAGENTS_ONLY", c.ansi[6]),
-        ("orange_FOR_SUBAGENTS_ONLY", c.syntax_number),
-        ("pink_FOR_SUBAGENTS_ONLY", c.ansi[13]),
-    ];
-    let own = own.map(|(name, color)| (name.to_owned(), color.to_string().into()));
-    let file = map! {
-        "name": theme.name.clone(),
-        "base": mode_name(shown),
-        "overrides": Json::Map(own.into()),
-    };
+    colors(theme, mode, shown)?;
+    let file = templates::file("claude", theme, shown).content;
     let path = claude_file(s);
     let text = read(&path)?.unwrap_or_default();
     let named = Json::from(format!("custom:{ALWAYS}"));
     let folder = s.home.join(".claude/themes");
     Ok(plan(
         theme,
-        vec![(folder.join(format!("{ALWAYS}.json")), pretty(&file))],
+        vec![(folder.join(format!("{ALWAYS}.json")), file)],
         (path, jsonc::set(&text, &[("theme", named)])?),
     ))
 }
@@ -151,16 +96,10 @@ pub fn opencode(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan,
         return Err(Error("It takes themes from version 1.2 on.".to_owned()));
     }
     let is_old = version.is_some_and(|version| version < (2, 0));
-    let [light, dark] =
-        [Appearance::Light, Appearance::Dark].map(|asked| colors(theme, mode, asked));
-    let [light, dark] = [opencode_colors(&light?), opencode_colors(&dark?)];
-    let both = light
-        .into_iter()
-        .zip(dark)
-        .map(|((name, light), (_, dark))| {
-            let both = map! { "light": light.to_string(), "dark": dark.to_string() };
-            (name.to_owned(), both)
-        });
+    for asked in [Appearance::Light, Appearance::Dark] {
+        colors(theme, mode, asked)?;
+    }
+    let file = templates::files("opencode", theme, mode).swap_remove(0);
     let folder = s.config.join("opencode");
     let path = folder.join(if is_old { "tui.json" } else { "cli.json" });
     let text = read(&path)?.unwrap_or_default();
@@ -175,68 +114,10 @@ pub fn opencode(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan,
         theme,
         vec![(
             folder.join("themes").join(format!("{slug}.json")),
-            pretty(&map! { "theme": Json::Map(both.collect()) }),
+            file.content,
         )],
         (path, jsonc::set(&text, &[("theme", chosen)])?),
     ))
-}
-
-fn opencode_colors(c: &Colors) -> [(&'static str, themespace::Color); 51] {
-    let tint = |color, much| c.background.mix(color, much);
-    [
-        ("primary", c.accent),
-        // What it draws its agent in.
-        ("secondary", c.accent),
-        ("accent", c.accent2),
-        ("error", c.error),
-        ("warning", c.warning),
-        ("success", c.success),
-        ("info", c.info),
-        ("text", c.foreground),
-        ("textMuted", c.muted),
-        ("selectedListItemText", c.accent_foreground),
-        ("background", c.background),
-        ("backgroundPanel", c.surface),
-        ("backgroundElement", c.elevated),
-        ("border", c.border),
-        ("borderActive", c.focus),
-        ("borderSubtle", c.border),
-        ("diffAdded", c.success),
-        ("diffRemoved", c.error),
-        ("diffContext", c.muted),
-        ("diffHunkHeader", c.info),
-        ("diffHighlightAdded", c.success),
-        ("diffHighlightRemoved", c.error),
-        ("diffAddedBg", tint(c.success, 0.16)),
-        ("diffRemovedBg", tint(c.error, 0.16)),
-        ("diffContextBg", c.surface),
-        ("diffLineNumber", c.muted),
-        ("diffAddedLineNumberBg", tint(c.success, 0.22)),
-        ("diffRemovedLineNumberBg", tint(c.error, 0.22)),
-        ("markdownText", c.foreground),
-        ("markdownHeading", c.accent),
-        ("markdownLink", c.info),
-        ("markdownLinkText", c.accent),
-        ("markdownCode", c.syntax_string),
-        ("markdownBlockQuote", c.muted),
-        ("markdownEmph", c.warning),
-        ("markdownStrong", c.foreground),
-        ("markdownHorizontalRule", c.border),
-        ("markdownListItem", c.accent),
-        ("markdownListEnumeration", c.accent),
-        ("markdownImage", c.info),
-        ("markdownImageText", c.accent),
-        ("markdownCodeBlock", c.foreground),
-        ("syntaxComment", c.syntax_comment),
-        ("syntaxKeyword", c.syntax_keyword),
-        ("syntaxFunction", c.syntax_function),
-        ("syntaxVariable", c.foreground),
-        ("syntaxString", c.syntax_string),
-        ("syntaxNumber", c.syntax_number),
-        ("syntaxType", c.syntax_type),
-        ("syntaxOperator", c.accent),
-        ("syntaxPunctuation", c.muted),
-    ]
 }
 
 pub fn yazi(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
@@ -251,7 +132,10 @@ pub fn yazi(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
         if shown == asked {
             let c = colors(theme, mode, shown)?;
             let flavor = folder.join("flavors").join(format!("{name}.yazi"));
-            made.push((flavor.join("flavor.toml"), yazi_flavor(&c)));
+            made.push((
+                flavor.join("flavor.toml"),
+                templates::file("yazi", theme, shown).content,
+            ));
             // For the code it previews.
             let code = files::bat(theme, shown, &c).content;
             made.push((flavor.join("tmtheme.xml"), code));
@@ -262,128 +146,6 @@ pub fn yazi(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
     }
     let settings = (folder.join("theme.toml"), settings.to_string());
     Ok(plan(theme, made, settings))
-}
-
-fn yazi_flavor(c: &Colors) -> String {
-    let Colors {
-        background,
-        foreground,
-        surface,
-        muted,
-        accent,
-        accent_fill,
-        accent_foreground,
-        border,
-        hover,
-        selection,
-        selection_foreground,
-        success,
-        warning,
-        error,
-        info,
-        ..
-    } = c;
-    let special = c.ansi[5];
-    let [on_success, on_warning, on_error, on_info] =
-        [success, warning, error, info].map(|color| color.readable_text());
-    format!(
-        r##"[app]
-overall = {{ fg = "{foreground}", bg = "{background}" }}
-
-[mgr]
-cwd = {{ fg = "{info}" }}
-find_keyword = {{ fg = "{warning}", bold = true, underline = true }}
-find_position = {{ fg = "{special}", bg = "reset", bold = true }}
-marker_copied = {{ fg = "{success}", bg = "{success}" }}
-marker_cut = {{ fg = "{error}", bg = "{error}" }}
-marker_marked = {{ fg = "{info}", bg = "{info}" }}
-marker_selected = {{ fg = "{warning}", bg = "{warning}" }}
-count_copied = {{ fg = "{on_success}", bg = "{success}" }}
-count_cut = {{ fg = "{on_error}", bg = "{error}" }}
-count_selected = {{ fg = "{on_warning}", bg = "{warning}" }}
-border_style = {{ fg = "{border}" }}
-
-[tabs]
-active = {{ fg = "{accent_foreground}", bg = "{accent_fill}", bold = true }}
-inactive = {{ fg = "{muted}", bg = "{surface}" }}
-
-[mode]
-normal_main = {{ fg = "{accent_foreground}", bg = "{accent_fill}", bold = true }}
-normal_alt = {{ fg = "{foreground}", bg = "{hover}" }}
-select_main = {{ fg = "{on_info}", bg = "{info}", bold = true }}
-select_alt = {{ fg = "{foreground}", bg = "{hover}" }}
-unset_main = {{ fg = "{on_error}", bg = "{error}", bold = true }}
-unset_alt = {{ fg = "{foreground}", bg = "{hover}" }}
-
-[indicator]
-parent = {{ bg = "{hover}" }}
-current = {{ fg = "{selection_foreground}", bg = "{selection}" }}
-preview = {{ underline = true }}
-
-[status]
-overall = {{ fg = "{foreground}", bg = "{surface}" }}
-perm_sep = {{ fg = "{muted}" }}
-perm_type = {{ fg = "{success}" }}
-perm_read = {{ fg = "{warning}" }}
-perm_write = {{ fg = "{error}" }}
-perm_exec = {{ fg = "{info}" }}
-progress_label = {{ fg = "{foreground}", bold = true }}
-progress_normal = {{ fg = "{success}", bg = "{surface}" }}
-progress_error = {{ fg = "{error}", bg = "{surface}" }}
-
-[which]
-border = {{ fg = "{accent}" }}
-cand = {{ fg = "{info}" }}
-rest = {{ fg = "{muted}" }}
-desc = {{ fg = "{foreground}" }}
-separator_style = {{ fg = "{border}" }}
-
-[confirm]
-border = {{ fg = "{accent}" }}
-title = {{ fg = "{accent}" }}
-
-[spot]
-border = {{ fg = "{accent}" }}
-title = {{ fg = "{accent}" }}
-tbl_col = {{ fg = "{info}" }}
-tbl_cell = {{ fg = "{selection_foreground}", bg = "{selection}" }}
-
-[notify]
-title_info = {{ fg = "{success}" }}
-title_warn = {{ fg = "{warning}" }}
-title_error = {{ fg = "{error}" }}
-
-[pick]
-border = {{ fg = "{accent}" }}
-active = {{ fg = "{accent}", bold = true }}
-
-[input]
-border = {{ fg = "{accent}" }}
-
-[cmp]
-border = {{ fg = "{accent}" }}
-
-[tasks]
-border = {{ fg = "{accent}" }}
-hovered = {{ fg = "{accent}", bold = true }}
-
-[help]
-border = {{ fg = "{accent}" }}
-chord = {{ fg = "{info}" }}
-
-[filetype]
-rules = [
-  {{ mime = "**/image/*", fg = "{warning}" }},
-  {{ mime = "**/{{audio,video}}/*", fg = "{special}" }},
-  {{ mime = "**/application/{{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive}}", fg = "{error}" }},
-  {{ mime = "**/application/{{pdf,doc,rtf}}", fg = "{info}" }},
-  {{ url = "*", is = "orphan", fg = "{error}" }},
-  {{ url = "*", is = "exec", fg = "{success}" }},
-  {{ url = "*/", fg = "{accent}" }},
-  {{ url = "*", fg = "{foreground}" }},
-]
-"##
-    )
 }
 
 /// `reactive` is its own setting for reading its skin again when that changes.
@@ -502,58 +264,15 @@ fn k9s_skin(c: &Colors) -> String {
 }
 
 pub fn micro(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
-    let c = dark_colors(theme, mode)?;
-    let on = |front: themespace::Color, back| format!("{front},{back}");
-    let line = c.background.mix(c.foreground, 0.05);
-    let links = [
-        ("default", on(c.foreground, c.background)),
-        ("comment", c.syntax_comment.to_string()),
-        ("identifier", c.syntax_function.to_string()),
-        ("constant", c.syntax_number.to_string()),
-        ("constant.string", c.syntax_string.to_string()),
-        ("statement", c.syntax_keyword.to_string()),
-        ("symbol", c.accent.to_string()),
-        ("symbol.brackets", c.muted.to_string()),
-        ("preproc", c.syntax_keyword.to_string()),
-        ("type", c.syntax_type.to_string()),
-        ("special", c.info.to_string()),
-        ("underlined", format!("underline {}", c.info)),
-        ("error", format!("bold {}", c.error)),
-        ("todo", format!("bold {}", c.warning)),
-        ("selection", on(c.selection_foreground, c.selection)),
-        ("statusline", on(c.foreground, c.surface)),
-        ("statusline.inactive", on(c.muted, c.surface)),
-        ("statusline.suggestions", on(c.foreground, c.elevated)),
-        ("tabbar", on(c.muted, c.surface)),
-        ("tabbar.active", on(c.foreground, c.background)),
-        ("indent-char", c.border.to_string()),
-        ("line-number", on(c.muted, c.background)),
-        ("current-line-number", on(c.foreground, line)),
-        ("gutter-info", c.info.to_string()),
-        ("gutter-error", c.error.to_string()),
-        ("gutter-warning", c.warning.to_string()),
-        ("diff-added", c.success.to_string()),
-        ("diff-modified", c.warning.to_string()),
-        ("diff-deleted", c.error.to_string()),
-        ("cursor-line", line.to_string()),
-        ("color-column", line.to_string()),
-        ("scrollbar", c.border.to_string()),
-        ("divider", on(c.border, c.background)),
-        ("message", c.foreground.to_string()),
-        ("error-message", on(c.error.readable_text(), c.error)),
-        ("match-brace", on(c.foreground, c.selection)),
-        ("hlsearch", on(c.accent_foreground, c.accent_fill)),
-        ("tab-error", c.error.to_string()),
-        ("trailingws", c.error.to_string()),
-    ];
-    let links = links.map(|(name, look)| format!("color-link {name} \"{look}\"\n"));
+    let shown = single(mode).unwrap_or(darkest(theme, mode)?);
+    colors(theme, mode, shown)?;
     let folder = s.config.join("micro");
     let path = folder.join("settings.json");
     let slug = slugify(&theme.name);
     let text = read(&path)?.unwrap_or_default();
     let settings = jsonc::set(&text, &[("colorscheme", slug.clone().into())])?;
     let file = folder.join("colorschemes").join(format!("{slug}.micro"));
-    let named = format!("# {}, from ThemeSpace\n{}", titled(theme), links.concat());
+    let named = templates::file("micro", theme, shown).content;
     Ok(plan(theme, vec![(file, named)], (path, settings)))
 }
 
@@ -575,53 +294,10 @@ pub fn vim(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Erro
         true => s.config.join("vim"),
         false => s.home.join(".vim"),
     };
-    let part = |asked| Ok(vim_colors(&colors(theme, mode, asked)?));
-    let content = format!(
-        r###"" {}, from ThemeSpace
-highlight clear
-if exists("syntax_on")
-  syntax reset
-endif
-let g:colors_name = "{ALWAYS}"
-if has("termguicolors") && $COLORTERM =~# 'truecolor\|24bit'
-  set termguicolors
-endif
-" Vim takes a terminal for light until it says otherwise, and only asks some.
-if exists("&t_RB") && empty(&t_RB) && has("vim_starting")
-  let &t_RB = "\e]11;?\e\\"
-endif
-if !exists("*s:Mode")
-  function s:Mode() abort
-    let own = execute("verbose set background?") =~# "\n.*\n"
-    return own || !empty(get(v:, "termrbgresp", "")) ? &background : "dark"
-  endfunction
-  " An open one wears a new theme by itself.
-  function s:Look(...) abort
-    if get(g:, "colors_name", "") ==# "{ALWAYS}" && filereadable(s:file)
-          \ && (s:Mode() !=# s:mode || readfile(s:file) !=# s:worn)
-      colorscheme {ALWAYS}
-      redraw
-    endif
-  endfunction
-  if exists("##TermResponseAll")
-    autocmd TermResponseAll background call s:Look()
-  endif
-  if has("timers")
-    call timer_start(1000, function("s:Look"), {{"repeat": -1}})
-  endif
-endif
-let s:file = expand("<sfile>:p")
-let s:worn = readfile(s:file)
-let s:mode = s:Mode()
-let g:themespace_mode = s:mode
-if s:mode ==# "light"
-{}else
-{}endif
-"###,
-        titled(theme),
-        part(Appearance::Light)?,
-        part(Appearance::Dark)?,
-    );
+    for asked in [Appearance::Light, Appearance::Dark] {
+        colors(theme, mode, asked)?;
+    }
+    let content = templates::files("vim", theme, mode).swap_remove(0).content;
     // With no settings, it reads these by itself.
     let own = || "source $VIMRUNTIME/defaults.vim\n".to_owned();
     let text = read(&path)?.unwrap_or_else(own);
@@ -633,84 +309,6 @@ if s:mode ==# "light"
     let settings = in_place_of(&text, is_scheme, &line);
     let file = folder.join("colors").join(format!("{ALWAYS}.vim"));
     Ok(plan(theme, vec![(file, content)], (path, settings)))
-}
-
-fn vim_colors(c: &Colors) -> String {
-    let line = c.background.mix(c.foreground, 0.05);
-    let tint = |color, much| Some(c.background.mix(color, much));
-    let both = |names: &str, front: Option<_>, back: Option<_>, look: &str| {
-        let shown = |color: Option<themespace::Color>| {
-            color.map_or_else(|| "NONE".to_owned(), |color| color.to_string())
-        };
-        let set = |name| {
-            format!(
-                "  highlight {name} guifg={} guibg={} gui={look} cterm={look}\n",
-                shown(front),
-                shown(back),
-            )
-        };
-        names.split(' ').map(set).collect::<String>()
-    };
-    let text = |names: &str, color| both(names, Some(color), None, "NONE");
-    let on = |names: &str, front, back| both(names, Some(front), Some(back), "NONE");
-    let ansi: Vec<_> = c.ansi.iter().map(|color| format!("'{color}'")).collect();
-    [
-        format!("  let g:terminal_ansi_colors = [{}]\n", ansi.join(", ")),
-        on("Normal Terminal", c.foreground, c.background),
-        text(
-            "Comment FoldColumn SignColumn Conceal NonText",
-            c.syntax_comment,
-        ),
-        text("Statement PreProc Keyword Title", c.syntax_keyword),
-        text("String Character", c.syntax_string),
-        text("Constant Number Boolean Float", c.syntax_number),
-        text("Function Identifier Directory", c.syntax_function),
-        text("Type", c.syntax_type),
-        text("Special Question MoreMsg", c.info),
-        text("Delimiter SpecialKey", c.muted),
-        text("Error ErrorMsg", c.error),
-        text("Todo WarningMsg", c.warning),
-        text("LineNr EndOfBuffer", c.muted),
-        text("VertSplit WinSeparator", c.border),
-        text("Added", c.success),
-        text("Changed", c.warning),
-        text("Removed", c.error),
-        text("ModeMsg", c.foreground),
-        both("Underlined", Some(c.info), None, "underline"),
-        both(
-            "CursorLine CursorColumn ColorColumn",
-            None,
-            Some(line),
-            "NONE",
-        ),
-        on("CursorLineNr", c.foreground, line),
-        on("Cursor", c.accent_foreground, c.accent_fill),
-        on("Visual", c.selection_foreground, c.selection),
-        on("MatchParen", c.foreground, c.selection),
-        on(
-            "Search IncSearch CurSearch",
-            c.accent_foreground,
-            c.accent_fill,
-        ),
-        on("StatusLine Pmenu WildMenu Folded", c.foreground, c.elevated),
-        on("PmenuSel", c.accent_foreground, c.accent_fill),
-        on("PmenuSbar", c.foreground, c.surface),
-        on("PmenuThumb", c.foreground, c.border),
-        on("StatusLineNC TabLine TabLineFill", c.muted, c.surface),
-        on("TabLineSel", c.foreground, c.background),
-        both("DiffAdd", None, tint(c.success, 0.2), "NONE"),
-        both("DiffChange", None, tint(c.warning, 0.15), "NONE"),
-        both("DiffText", None, tint(c.warning, 0.35), "NONE"),
-        both("DiffDelete", Some(c.error), tint(c.error, 0.2), "NONE"),
-        both("SpellBad", Some(c.error), None, "undercurl"),
-        both(
-            "SpellCap SpellRare SpellLocal",
-            Some(c.warning),
-            None,
-            "undercurl",
-        ),
-    ]
-    .concat()
 }
 
 pub fn lazydocker(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {

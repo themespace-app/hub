@@ -1,6 +1,10 @@
 {
-  "name": "themespace",
-  "version": "1.0.0",
+  "name": "opencode-themespace",
+  "version": "0.1.0",
+  "description": "ThemeSpace's themes in OpenCode, for it alone or for every app in its group",
+  "license": "MIT",
+  "repository": "github:themespace-app/opencode-themespace",
   "type": "module",
-  "exports": { "./tui": "./tui.js" }
+  "exports": { "./tui": "./tui.js" },
+  "files": ["tui.js", "alone.js", "theme.json", "themes.tsv"]
 }

@@ -45,7 +45,7 @@ website's image is also built without Git.
 - [x] `core`
 - [x] `hub`, `browser-extension`, `vscode`
 - [x] `themespace.nvim`
-- [ ] The other plugins
+- [x] The other 14 plugins, from 2026-12-28
 
 History moves with the files. The first repository stays at `hashimkarim/themespace`. Each part was cut with
 `git filter-repo`, keeping its folders and moving them to the top.

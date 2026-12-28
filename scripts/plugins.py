@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The hub's copies of the plugins that have a repository of their own, from the commits in
-data/plugins.json. The rest are still only in plugins/.
+"""The hub's copies of the plugins, each from its own repository, at the commits in
+data/plugins.json. Lazygit's has nothing in it that the hub needs.
 
     scripts/plugins.py                    copies them
     scripts/plugins.py --check            says whether that's what the commits have
