@@ -27,7 +27,7 @@ jobs:
       # Windows and fonts for the hub, and a software GPU that its tests draw with.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libfontconfig-dev mesa-vulkan-drivers tmux bat
       # Ubuntu calls it batcat.
-      - run: sudo ln -s /usr/bin/batcat /usr/local/bin/bat
+      - run: sudo ln -s batcat /usr/bin/bat
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
       - run: cargo test --locked
       - run: cargo clippy --locked --all-targets -- -D warnings
