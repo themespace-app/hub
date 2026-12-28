@@ -1,14 +1,46 @@
 #!/bin/sh
-# ThemeSpace in Rofi: `rofi -show themespace` lists the themes, and picking one changes
-# every app in the group. The ThemeSpace hub writes this file.
-program="@PROGRAM@"
+# ThemeSpace in Rofi: `rofi -show themespace` lists the themes. If the ThemeSpace hub has
+# Rofi, a pick is for every app in its group. If not, it's for Rofi, and nothing else is
+# needed. The hub installs this file alone; alone.sh is what works without it.
+alone=$(dirname "$(readlink -f "$0")")/alone.sh
+program=$(cat "${XDG_DATA_HOME:-$HOME/.local/share}/themespace/program" 2>/dev/null)
+
+# Asks the hub, or does without: 3 is that it doesn't have Rofi, and the others that it's gone.
+ask() {
+  code=127
+  if [ -n "$program" ]; then
+    said=$("$program" pick "$@" --app rofi 2>&1)
+    code=$?
+  fi
+  case $code in 3 | 126 | 127) [ -x "$alone" ] && { said=$("$alone" "$@" 2>&1); code=$?; } ;; 0) hub=1 ;; esac
+  [ -n "$said" ] || [ "$code" = 0 ] || said="Rofi isn't in the hub any more."
+  return "$code"
+}
+
 if [ -n "$ROFI_INFO" ]; then
-  "$program" pick "$ROFI_INFO" --app rofi >/dev/null 2>&1 &
+  {
+    # One that Rofi had is only for Rofi.
+    case $ROFI_INFO in
+      own | own:*) "$alone" "$ROFI_INFO" ;;
+      *) ask "$ROFI_INFO" && [ -n "$hub" ] && [ -x "$alone" ] && "$alone" forget ;;
+    esac
+  } >/dev/null 2>&1 &
   exit
 fi
 printf '\0prompt\037Theme\n\0no-custom\037true\n\0markup-rows\037true\n'
-"$program" pick --app rofi --lines 2>&1 | awk -F '\t' '
-  NR == 1 { light = $1; dark = $2; if ($3 != "") printf "\0message\037Also changes %s\n", $3; next }
+if ! ask --lines; then
+  printf '\0message\037%s\n' "$(printf '%s' "$said" | tr '\n' ' ' | sed 's/&/\&amp;/g; s/</\&lt;/g')"
+  exit
+fi
+# Some awks can't write the zero that Rofi wants.
+{
+  printf '%s\n' "$said"
+  # The hub doesn't know those.
+  [ -n "$hub" ] && [ -x "$alone" ] && "$alone" --installed
+} | awk -F '\t' '
+  NR == 1 { light = $1; dark = $2; if ($3 != "") printf "\001message\037Also changes %s\n", $3; next }
   { gsub(/&/, "\\&amp;", $2); gsub(/</, "\\&lt;", $2)
     on = ($1 == light || $1 == dark) ? "  ●" : ""
-    printf "<span foreground=\"%s\">██</span><span foreground=\"%s\">██</span><span foreground=\"%s\">██</span>  %s%s\0info\037%s\037meta\037%s\n", $4, $5, $6, $2, on, $1, $2 }'
+    if ($4 == "") look = "<span alpha=\"40%\">" ($1 == "own" ? "      " : "Rofi  ") "</span>"
+    else look = "<span foreground=\"" $4 "\">██</span><span foreground=\"" $5 "\">██</span><span foreground=\"" $6 "\">██</span>"
+    printf "%s  %s%s\001info\037%s\037meta\037%s\n", look, $2, on, $1, $2 }' | tr '\001' '\0'

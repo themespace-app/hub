@@ -2,7 +2,7 @@
 
 <p>
   <a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/license-dark.svg"><img src="docs/readme/license-light.svg" height="22" alt="license: MIT"></picture></a>
-  <a href="https://themespace.app/explore"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/themes-dark.svg"><img src="docs/readme/themes-light.svg" height="22" alt="themes: 425"></picture></a>
+  <a href="https://themespace.app/explore"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/themes-dark.svg"><img src="docs/readme/themes-light.svg" height="22" alt="themes: 447"></picture></a>
 </p>
 
 Change your theme once, and every app in the group changes with it: editors, terminals, notes, Git tools and more.
@@ -29,7 +29,7 @@ The same program works from a terminal: `themespace apply nord --app ghostty,bat
 | Folder | What it is |
 | --- | --- |
 | [src](src/) | The hub and the `themespace` command, one program |
-| [plugins](plugins/), [zellij](zellij/) | What it adds inside other apps |
+| [plugins](plugins/) | What it adds inside other apps, copied from [their own repositories](https://github.com/themespace-app) |
 | [cli](cli/) | How the command line works, and its tests |
 | [bench](bench/) | Tries themes in the real apps, each in a home of its own |
 | [specs](specs/themespace-everywhere/) | What was decided, and why |

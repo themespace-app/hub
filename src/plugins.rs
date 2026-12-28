@@ -12,8 +12,7 @@ use crate::{
     system::{System, read},
 };
 
-/// The plugin for Zellij, from `zellij/`, where the README says how it's made.
-static ZELLIJ_PLUGIN: &[u8] = include_bytes!("../data/zellij.wasm");
+static ZELLIJ_PLUGIN: &[u8] = include_bytes!("../plugins/zellij/themespace.wasm");
 /// Where that is, among the person's data.
 pub const ZELLIJ_AT: &str = "themespace/plugins/zellij.wasm";
 /// A number a person is unlikely to have used.
@@ -39,7 +38,6 @@ const ZELLIJ: &str = r#"    shared_except "locked" {
             LaunchOrFocusPlugin "file:@PLUGIN@" {
                 floating true
                 move_to_focused_tab true
-                program "@PROGRAM@"
             }
         }
     }
@@ -80,17 +78,44 @@ fn plain(path: &str) -> bool {
     !path.contains(['"', '\'', '\\', '$', '`', '#', '%']) && !path.contains(char::is_control)
 }
 
-/// Puts the plugin in with an app's theme.
+/// Whether someone put the plugin in themselves, where it would be in the way of the hub's, or
+/// be there twice. The others see to that themselves.
+fn is_theirs(s: &System, app: &App) -> bool {
+    let has = |path: &str| s.config.join(path).exists();
+    let names = |path: PathBuf, name: &str| {
+        let text = read(&path).ok().flatten();
+        text.is_some_and(|text| text.contains(name))
+    };
+    match app.id {
+        "micro" => has("micro/plug/themespace/alone.lua"),
+        "yazi" => has("yazi/plugins/themespace.yazi/alone.lua"),
+        "rofi" => {
+            s.config.join("rofi/scripts/themespace").is_symlink() || has("rofi/scripts/alone.sh")
+        }
+        "sublime" => {
+            let packages = s.config.join("sublime-text/Packages").read_dir();
+            let mut packages = packages.into_iter().flatten().flatten();
+            packages.any(|package| package.path().join("themespace_alone.py").exists())
+        }
+        "opencode" => names(s.config.join("opencode/cli.json"), "opencode-themespace"),
+        "claude" => names(
+            s.home.join(".claude/plugins/installed_plugins.json"),
+            "\"themespace@",
+        ),
+        _ => false,
+    }
+}
+
+/// Puts the plugin in with an app's theme. Each file is as it is in the plugin's own
+/// repository, and finds this program itself.
 pub fn add(s: &System, app: &App, plan: &mut Plan) {
-    let Some(program) = program() else {
+    let Some(program) = program().filter(|_| !is_theirs(s, app)) else {
         return;
     };
-    let fill = |text: &str| text.replace("@PROGRAM@", &program);
     let config = |path: &str| s.config.join(path);
     let files: Vec<(PathBuf, String)> = match app.id {
         "neovim" => vec![(
             config("nvim/plugin/themespace.lua"),
-            // As it is in its own repository, where it finds this program itself.
             include_str!("../plugins/neovim/plugin/themespace.lua").to_owned(),
         )],
         "vim" => {
@@ -100,16 +125,19 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
             };
             vec![(
                 folder.join("plugin/themespace.vim"),
-                fill(include_str!("../plugins/vim/themespace.vim")),
+                include_str!("../plugins/vim/plugin/themespace.vim").to_owned(),
             )]
         }
         "sublime" => {
             let folder = config("sublime-text/Packages/ThemeSpace");
             vec![
-                (folder.join(".python-version"), "3.8\n".to_owned()),
+                (
+                    folder.join(".python-version"),
+                    include_str!("../plugins/sublime/.python-version").to_owned(),
+                ),
                 (
                     folder.join("themespace.py"),
-                    fill(include_str!("../plugins/sublime/themespace.py")),
+                    include_str!("../plugins/sublime/themespace.py").to_owned(),
                 ),
                 (
                     folder.join("ThemeSpace.sublime-commands"),
@@ -119,7 +147,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
         }
         "micro" => vec![(
             config("micro/plug/themespace/themespace.lua"),
-            fill(include_str!("../plugins/micro/themespace.lua")),
+            include_str!("../plugins/micro/themespace.lua").to_owned(),
         )],
         "opencode" => vec![
             (
@@ -128,7 +156,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
             ),
             (
                 config("opencode/plugins/themespace/tui.js"),
-                fill(include_str!("../plugins/opencode/tui.js")),
+                include_str!("../plugins/opencode/tui.js").to_owned(),
             ),
         ],
         "tmux" => {
@@ -142,24 +170,28 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
                     "set -s {ALIAS} 'themespace=run-shell -b \"\\\"{own}\\\" \\\"#{{client_name}}\\\"\"'\n"
                 );
             }
-            let text = fill(include_str!("../plugins/tmux/themespace.sh")).replace("@SELF@", own);
-            vec![(path, text)]
+            vec![(
+                path,
+                include_str!("../plugins/tmux/themespace.sh").to_owned(),
+            )]
         }
         "wezterm" => {
-            // In the file it asks for its colors, before that gives anything back.
+            // From the file it asks for its colors, before that gives anything back.
             if let Some(theme) = plan.changes.first_mut() {
-                let part = fill(include_str!("../plugins/wezterm/part.lua"));
                 theme.content = theme.content.replacen(
                     "\nreturn function(",
-                    &format!("{part}\nreturn function("),
+                    "\nrequire(\"themespace-list\")\n\nreturn function(",
                     1,
                 );
             }
-            Vec::new()
+            let folder = (app.file)(s).parent().map(PathBuf::from);
+            let list = include_str!("../plugins/wezterm/plugin/themespace-list.lua").to_owned();
+            let at = folder.map(|folder| folder.join("themespace-list.lua"));
+            at.map(|path| (path, list)).into_iter().collect()
         }
         "rofi" => vec![(
             config("rofi/scripts/themespace"),
-            fill(include_str!("../plugins/rofi/themespace")),
+            include_str!("../plugins/rofi/themespace").to_owned(),
         )],
         "kitty" => {
             let path = config("kitty/kitty.conf");
@@ -168,7 +200,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
             };
             let mut files = vec![(
                 config("kitty/themespace.py"),
-                fill(include_str!("../plugins/kitty/themespace.py")),
+                include_str!("../plugins/kitty/themespace.py").to_owned(),
             )];
             let text = text.unwrap_or_default();
             if let Some(text) = with_part(&text, "#", KITTY_KEY, |rest| {
@@ -186,7 +218,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
             let path = config("yazi/keymap.toml");
             let mut files = vec![(
                 config("yazi/plugins/themespace.yazi/main.lua"),
-                fill(include_str!("../plugins/yazi/main.lua")),
+                include_str!("../plugins/yazi/main.lua").to_owned(),
             )];
             files.extend(yazi_key(&path).map(|text| (path, text)));
             files
@@ -205,9 +237,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
             let Some(place_name) = place.to_str().filter(|path| plain(path)) else {
                 return;
             };
-            let part = ZELLIJ
-                .replace("@PROGRAM@", &program)
-                .replace("@PLUGIN@", place_name);
+            let part = ZELLIJ.replace("@PLUGIN@", place_name);
             if let Some(settings) = plan.changes.last_mut()
                 && let Some(text) = with_part(&settings.content, "//", &part, in_zellij)
             {
@@ -221,7 +251,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
             vec![
                 (
                     folder.join(".claude-plugin/plugin.json"),
-                    include_str!("../plugins/claude/plugin.json").to_owned(),
+                    include_str!("../plugins/claude/.claude-plugin/plugin.json").to_owned(),
                 ),
                 (
                     folder.join("hooks/hooks.json"),
@@ -229,7 +259,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
                 ),
                 (
                     folder.join("hooks/register.tsx"),
-                    fill(include_str!("../plugins/claude/hooks/register.tsx")),
+                    include_str!("../plugins/claude/hooks/register.tsx").to_owned(),
                 ),
             ]
         }
@@ -244,7 +274,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
                     ),
                     (
                         folder.join("main.js"),
-                        fill(include_str!("../plugins/obsidian/main.js")),
+                        include_str!("../plugins/obsidian/main.js").to_owned(),
                     ),
                 ];
                 let on = vault.join("community-plugins.json");
@@ -417,6 +447,7 @@ fn obsidian_on(list: Option<&str>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::follow::tests::computer;
 
     #[test]
     fn a_part_goes_in_once_and_never_over_a_key_someone_uses() {
@@ -444,6 +475,44 @@ mod tests {
             once
         );
         assert!(in_zellij("keybinds {\n normal { bind \"Alt t\" { NewTab; } }\n}\n").is_none());
+    }
+
+    #[test]
+    fn a_plugin_someone_put_in_themselves_is_left_alone() {
+        for (id, path, text) in [
+            ("micro", ".config/micro/plug/themespace/alone.lua", ""),
+            ("yazi", ".config/yazi/plugins/themespace.yazi/alone.lua", ""),
+            ("rofi", ".config/rofi/scripts/alone.sh", ""),
+            (
+                "sublime",
+                ".config/sublime-text/Packages/mine/themespace_alone.py",
+                "",
+            ),
+            (
+                "opencode",
+                ".config/opencode/cli.json",
+                "{\"plugins\": [\"github:themespace-app/opencode-themespace\"]}",
+            ),
+            (
+                "claude",
+                ".claude/plugins/installed_plugins.json",
+                "{\"plugins\": {\"themespace@themespace\": []}}",
+            ),
+        ] {
+            let folder = tempfile::tempdir().unwrap();
+            let s = computer(folder.path(), &[]);
+            let app = crate::apps::APPS.iter().find(|app| app.id == id).unwrap();
+            let added = || {
+                let mut plan = Plan::default();
+                add(&s, app, &mut plan);
+                plan.changes.len()
+            };
+            assert!(added() > 0, "{id}");
+            let path = s.home.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+            assert_eq!(added(), 0, "{id}");
+        }
     }
 
     #[test]

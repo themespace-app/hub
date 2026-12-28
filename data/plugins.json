@@ -5,5 +5,95 @@
     "files": [
       "plugin/themespace.lua"
     ]
+  },
+  "vim": {
+    "repository": "https://github.com/themespace-app/vim-themespace",
+    "commit": "a692a5fff0dd31dc1fccbe5fae7432dc30b7c242",
+    "files": [
+      "plugin/themespace.vim"
+    ]
+  },
+  "tmux": {
+    "repository": "https://github.com/themespace-app/tmux-themespace",
+    "commit": "38abf9d74ed80462fee056bbbeb521eaaa27ba3b",
+    "files": [
+      "themespace.sh"
+    ]
+  },
+  "rofi": {
+    "repository": "https://github.com/themespace-app/rofi-themespace",
+    "commit": "e2ab152e5a28e3cd04d0d21f091d33c6a1fb07ff",
+    "files": [
+      "themespace"
+    ]
+  },
+  "micro": {
+    "repository": "https://github.com/themespace-app/micro-themespace",
+    "commit": "951a5e8b7c381cffa83628dd6c4ae26bdab129fb",
+    "files": [
+      "themespace.lua"
+    ]
+  },
+  "yazi": {
+    "repository": "https://github.com/themespace-app/themespace.yazi",
+    "commit": "a83a3eca71fe9aea5f19b43ae50522bef6600aa4",
+    "files": [
+      "main.lua"
+    ]
+  },
+  "kitty": {
+    "repository": "https://github.com/themespace-app/kitty-themespace",
+    "commit": "21c78651e33ca57a6ec9344db45d1d68ea917e4a",
+    "files": [
+      "themespace.py"
+    ]
+  },
+  "wezterm": {
+    "repository": "https://github.com/themespace-app/themespace.wezterm",
+    "commit": "b5ee6e3bcdb92c72dbb1075ee0ff5968d5ee8814",
+    "files": [
+      "plugin/themespace-list.lua"
+    ]
+  },
+  "sublime": {
+    "repository": "https://github.com/themespace-app/sublime-themespace",
+    "commit": "2b9224bfb15dc64e48125edceec28a6f519b9773",
+    "files": [
+      "themespace.py",
+      "ThemeSpace.sublime-commands",
+      ".python-version"
+    ]
+  },
+  "obsidian": {
+    "repository": "https://github.com/themespace-app/obsidian-themespace",
+    "commit": "a7ec6a37749ea0dc62f20fc930d6f708af44f6a7",
+    "files": [
+      "main.js",
+      "manifest.json"
+    ]
+  },
+  "opencode": {
+    "repository": "https://github.com/themespace-app/opencode-themespace",
+    "commit": "c257100a9abef2328755ac2f57569bc7ed5b5909",
+    "files": [
+      "package.json",
+      "tui.js"
+    ]
+  },
+  "claude": {
+    "repository": "https://github.com/themespace-app/claude-code-themespace",
+    "commit": "2cc8c02984d652461cdc8732b7cfc41395e11434",
+    "files": [
+      ".claude-plugin/plugin.json",
+      "hooks/hooks.json",
+      "hooks/register.tsx"
+    ]
+  },
+  "zellij": {
+    "repository": "https://github.com/themespace-app/zellij-themespace",
+    "commit": "48a5ce25e1b7dcea3f540e4fe763452d038c0266",
+    "files": [
+      "themespace.wasm"
+    ]
   }
 }

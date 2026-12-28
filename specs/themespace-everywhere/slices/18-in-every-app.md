@@ -35,8 +35,7 @@ k9s (its plugins only run a program).
 
 ## On its own, and with the hub
 
-Neovim's works this way, in [its own repository](https://github.com/themespace-app/themespace.nvim).
-The others still need the hub until they move to theirs.
+Each has [its own repository](https://github.com/themespace-app), which says how to install it.
 
 From 2026-12-28: "the plugin is compatible with the hub but also should work fully standalone. Like
 the VS Code one … imagine VS Code, but it uses ThemeSpace for the theme management". So a plugin
@@ -57,6 +56,10 @@ needs nothing else installed, and somebody who never heard of the hub can use it
   Picking one changes only this app, as ThemeSpace doesn't know its colors well enough for others.
 - **Installing it changes nothing.** The first pick does. "My own settings", last in the list once
   something was picked, forgets the pick.
+- **OpenCode doesn't say which themes it came with**, so a row at the end opens its own list.
+- **An open Claude Code keeps the custom theme it started with**, so the first pick shows in the next
+  session, and the plugin says so. Later picks show at once.
+- **The hub's own theme file is never in the list**, as it's what the hub wrote and not a theme someone put there.
 - **The newest choice wins.** A pick made in the app on its own stays until the hub gives the app a
   theme after it.
 
@@ -81,8 +84,10 @@ needs nothing else installed, and somebody who never heard of the hub can use it
   write those files again and compare.
 - **The part the hub installs is one of the repository's own files, unchanged.** It has the list and
   asks the hub. What only the plugin on its own needs is beside it, and the hub doesn't bring that.
-- **Someone can have both.** The app then loads one of them. The hub writes only its own files, and
-  never takes out what someone installed.
+- **Someone can have both.** The app then loads one of them. Where it would load both, or they'd be in
+  the same place, the hub leaves its own out: micro, Yazi, Rofi, Sublime Text, OpenCode and Claude Code.
+  It never takes out what someone installed.
+- **Lazygit's is only a part of its settings**, so the hub writes that itself, with its program's path.
 - The hub writes the plugin with the app's first theme and takes it out when the app leaves the hub.
   It says so before **Add**.
 - It never takes a key someone already uses. Where an app has a command line or palette, there's no

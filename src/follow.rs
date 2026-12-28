@@ -933,6 +933,59 @@ pub mod tests {
         assert_eq!(read(session), GITCOMET);
     }
 
+    /// Their own copy of a plugin, from its repository, put where the hub's is.
+    #[test]
+    fn a_plugin_someone_puts_in_themselves_outlives_the_hubs() {
+        for (id, folder, main, beside) in [
+            (
+                "micro",
+                ".config/micro/plug/themespace",
+                "themespace.lua",
+                "alone.lua",
+            ),
+            (
+                "yazi",
+                ".config/yazi/plugins/themespace.yazi",
+                "main.lua",
+                "alone.lua",
+            ),
+            ("rofi", ".config/rofi/scripts", "themespace", "alone.sh"),
+            (
+                "obsidian",
+                "Notes/.obsidian/plugins/themespace",
+                "main.js",
+                "styles.css",
+            ),
+        ] {
+            for is_first in [true, false] {
+                let temporary = tempfile::tempdir().unwrap();
+                let s = computer(temporary.path(), &[]);
+                opened(&s);
+                let [main, beside] = [main, beside].map(|name| s.home.join(folder).join(name));
+                let install = || {
+                    write(&main, "// theirs, and newer\n").unwrap();
+                    write(&beside, "// theirs too\n").unwrap();
+                };
+                if is_first {
+                    install();
+                }
+                follow(&s, app(id), Some(&pair("nord", "nord"))).unwrap();
+                if !is_first {
+                    install();
+                }
+                follow(&s, app(id), Some(&pair("dracula", "dracula"))).unwrap();
+                follow(&s, app(id), None).unwrap();
+                for (path, text) in [
+                    (&main, "// theirs, and newer\n"),
+                    (&beside, "// theirs too\n"),
+                ] {
+                    let now = read(path).unwrap();
+                    assert_eq!(now.as_deref(), Some(text), "{id}, first: {is_first}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_app_can_be_given_a_theme_before_it_has_settings() {
         for app in APPS.iter() {
@@ -941,8 +994,14 @@ pub mod tests {
             let had = opened(&s);
             follow(&s, app, Some(&pair("nord", "dracula"))).unwrap();
             assert!(all(&s.home) != had, "{}", app.id);
-            // Every place in a file was filled. Lazygit fills its own, with a dot.
+            // Every place in a file was filled. Lazygit fills its own, with a dot, and these two
+            // plugins carry the files they fill.
             for (path, text) in all(&s.home) {
+                if path.ends_with("plugins/zellij.wasm")
+                    || path.ends_with("plugins/themespace/main.js")
+                {
+                    continue;
+                }
                 let text = match app.id {
                     "lazygit" => text.replace("{{.", "").replace("{{ .", ""),
                     _ => text,
