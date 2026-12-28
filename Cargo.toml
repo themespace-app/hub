@@ -5,9 +5,9 @@ edition = "2024"
 rust-version = "1.95"
 license = "MIT"
 description = "Put a ThemeSpace theme on your apps with one command, and take it back with another."
-repository = "https://github.com/themespace-app/website"
+repository = "https://github.com/themespace-app/hub"
 homepage = "https://themespace.app"
-readme = "../../cli/README.md"
+readme = "README.md"
 keywords = ["theme", "terminal", "color", "cli"]
 
 [[bin]]
@@ -27,8 +27,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
 toml_edit = "0.25"
-themespace = { version = "0.1.0", path = "../../core/rust/themespace", features = ["online"] }
-themespace-egui = { version = "0.1.0", path = "../../core/rust/themespace-egui", default-features = false }
+themespace = { version = "0.1.0", path = "core/rust/themespace", features = ["online"] }
+themespace-egui = { version = "0.1.0", path = "core/rust/themespace-egui", default-features = false }
 zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]

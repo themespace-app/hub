@@ -105,13 +105,13 @@ Rejected:
 
 | Concept | Owner |
 | --- | --- |
-| The theme format and colour maths | `web/lib/theme.ts`; the Rust crate must match its fixtures |
-| Theme files for an app | `web/lib/exporters.ts`; the CLI's `files.rs` must match its fixtures |
-| What was applied where, and how to undo it | the CLI's state records (`rust/themespace-cli/src/history.rs`, under `$XDG_STATE_HOME/themespace`) |
+| The theme format and colour maths | `core/lib/theme.ts`; the Rust crate must match its fixtures |
+| Theme files for an app | `core/lib/exporters.ts`; the CLI's `files.rs` must match its fixtures |
+| What was applied where, and how to undo it | the CLI's state records (`src/history.rs`, under `$XDG_STATE_HOME/themespace`) |
 | Which apps follow which theme | the same state records (slice 07 adds a field, not a new store) |
 | Signed-in tokens | `$XDG_CONFIG_HOME/themespace/`: `auth.json` for the CLI, `apps/<program>.json` for each Rust app, mode 0600 |
 | Saved themes | the website's `/api/library` (the Companion already syncs through it) |
-| Project design files | `designSystemFiles()` in `web/lib/exporters.ts` (DESIGN.md + tokens) |
+| Project design files | `designSystemFiles()` in `core/lib/exporters.ts` (DESIGN.md + tokens) |
 | Which skills and tools an agent gets | hashstack's `stack/connectors.json` |
 
 ## Firewalls

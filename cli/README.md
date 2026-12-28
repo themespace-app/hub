@@ -38,7 +38,7 @@ mode, so its settings and theme file are checked instead. The others were each
 tried by hand in the real app, and the tests check their files.
 
 **Open apps change too, wherever they can.** What an open one does with a theme was
-measured in the real app, and is in `rust/themespace-cli/data/behavior.json`. Most show
+measured in the real app, and is in `data/behavior.json`. Most show
 it at once. After `apply`, one that doesn't has a line that says when it will.
 
 **The same exports.** Theme files are byte for byte what the website makes.
@@ -120,7 +120,7 @@ These shapes are tested; changing one is a breaking change.
 
 ## Develop
 
-The program is Rust, in `rust/themespace-cli`. These tests run it from outside.
+The program is Rust. These tests, in `cli`, run it from outside.
 
 ```sh
 npm ci
@@ -128,7 +128,7 @@ npm test                          # in throwaway homes, never yours
 THEMESPACE_TEST_VSCODE=1 npm test # also installs into a throwaway VS Code
 ```
 
-Unit tests are beside the code: `cargo test -p themespace-cli` in `rust`. `core` owns
-the theme files; after moving to a new one, run `npm run hub:fixtures` in `web`.
+Unit tests are beside the code: `cargo test` in the top folder. `core` owns
+the theme files; after moving to a new commit of it, run `npm run fixtures`.
 
-It isn't published. Install it from here with `cargo install --path rust/themespace-cli`.
+It isn't published. Install it from here with `cargo install --path .`.

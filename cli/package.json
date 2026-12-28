@@ -10,7 +10,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "cargo build --manifest-path ../rust/Cargo.toml -p themespace-cli && tsx --test tests/*.test.ts"
+    "fixtures": "tsx fixtures.ts",
+    "test": "cargo build --manifest-path ../Cargo.toml && tsx --test tests/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

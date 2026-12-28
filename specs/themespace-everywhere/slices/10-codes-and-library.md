@@ -42,7 +42,7 @@ like all … mine. explore etc".
 - Themes shipped with ThemeSpace (starters and catalogue) have fixed codes made
   from their content, generated into the Rust crate, so they work offline.
   A released code never changes. When a shipped theme is corrected, its code goes
-  into `web/data/kept-codes.json` and opens the corrected theme; `npm run
+  into `core/data/kept-codes.json` and opens the corrected theme; `npm run
   rust:fixtures` refuses to drop one.
 
 `GET /api/codes/<code>` → `{ code, theme, access, mine }`, or 404. It takes
@@ -75,8 +75,8 @@ get a key to the person's account. So the panel opens a ThemeSpace window instea
 
 ## The catalogue
 
-`web/data/catalog.json`: the base16 schemes from tinted-theming/schemes (MIT,
-credited), converted by `web/scripts/catalog.ts` from a pinned commit. A
+`core/data/catalog.json`: the base16 schemes from tinted-theming/schemes (MIT,
+credited), converted by `core/scripts/catalog.ts` from a pinned commit. A
 scheme with a light and a dark version becomes one theme. Schemes ThemeSpace
 already ships are left out, and so are ones whose text can't reach 4.5:1 on
 their own background. A panel colour that text can't be read on moves toward

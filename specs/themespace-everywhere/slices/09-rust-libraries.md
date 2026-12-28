@@ -7,7 +7,7 @@ drop-in appearance panel as web apps (slice 08). The owner asked for these on
 
 ## Shape
 
-A Cargo workspace in `rust/` with three crates:
+A Cargo workspace in `core/rust/` with three crates:
 
 | Crate | Holds | Depends on |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ read colours from `themespace` directly.
 
 ## Contract
 
-- **Same colours as the website, to the digit.** `web/lib/theme.ts` owns the
+- **Same colours as the website, to the digit.** `core/lib/theme.ts` owns the
   colour maths. A script writes every built-in theme, its resolved colours in
   both appearances, and several contrast levels to a fixture; the Rust crate
   must match it exactly. The script also writes the built-in themes the crate
@@ -49,7 +49,7 @@ headless render.
 
 ## Verify
 
-- `cargo test` in `rust/`: fixtures, refusals, round trip, panel behaviour.
+- `cargo test` in `core/rust/`: fixtures, refusals, round trip, panel behaviour.
 - Pictures without opening windows on the owner's desktop: `egui_kittest` for
   egui and gpui-kit's `test-support` for GPUI. Look at the rendered panel,
   dark and light.

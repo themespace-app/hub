@@ -389,11 +389,11 @@ it the program doesn't compile, and a test fails if nobody has measured it.
 - **How it gets there.** It watches its files, watches them but misses new ones without help
   (*slowly*), is told by the hub, has its windows painted, reads them each time it runs, or never
   hears of it.
-- **What was measured** is in `rust/themespace-cli/data/behavior.json`: for each app its version,
+- **What was measured** is in `data/behavior.json`: for each app its version,
   the day, and what an open one did at each moment, plus with a theme of another name, as
   `themespace apply` gives. The test compares it with what the app says. One that couldn't be
   measured says why there, and the test lists those by name, so there's never one nobody noticed.
-- `rust/themespace-cli/bench/live.py` measures them in the real apps, each in a home of its own.
+- `bench/live.py` measures them in the real apps, each in a home of its own.
   A probe first sees another color, so nothing passes for what was already there.
 
 An app that watches its files needs one of the few file watchers Linux gives each person: 128 by

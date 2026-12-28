@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 const cargo = (...args: string[]) =>
   execFileSync("cargo", args, {
-    cwd: fileURLToPath(new URL("../../rust", import.meta.url)),
+    cwd: fileURLToPath(new URL("../..", import.meta.url)),
     encoding: "utf8",
     maxBuffer: 1e8,
     stdio: ["ignore", "pipe", "inherit"],

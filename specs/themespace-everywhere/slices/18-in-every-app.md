@@ -63,6 +63,6 @@ k9s (its plugins only run a program).
 
 ## What proves it
 
-`rust/themespace-cli/bench/plugins.py` opens the real app in a home of its own, opens ThemeSpace the
+`bench/plugins.py` opens the real app in a home of its own, opens ThemeSpace the
 way a person would, picks a theme, and looks whether the app and another one in its group changed.
 Then it takes the app off the hub and compares every settings file with what was there.

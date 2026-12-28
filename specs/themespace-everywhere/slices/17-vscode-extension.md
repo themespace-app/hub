@@ -51,13 +51,13 @@ it adds something. VS Code, Cursor and VSCodium come first.
 - Someone who picks twice in a row gets the last one: the hub never puts the first back on.
 - **Taking VS Code off the hub** gives its settings back and removes the extension, but only if the
   hub installed it. Themes someone made in the panel are kept.
-- **What proves it:** `vscode/tests/hub.py` runs the real hub and the real VS Code or VSCodium
+- **What proves it:** `tests/hub.py` in the `vscode` repository runs the real hub and the real VS Code or VSCodium
   together. Cursor asks to log in first, so it hasn't been tried there.
 - Without the hub, `themespace apply` installs plain theme files as before.
 
 ## In order
 
-1. The extension by itself, built and installed from a file (`vscode/`).
+1. The extension by itself, built and installed from a file.
 2. With the hub, as above.
 3. The same for other apps: [18](18-in-every-app.md).
 

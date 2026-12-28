@@ -1,5 +1,5 @@
 //! ThemeSpace's own extension, with its panel, for VS Code and those made from it. Its
-//! source is in `vscode/`.
+//! source is in the `vscode` repository.
 use std::{
     io::{self, Read as _, Write as _},
     path::{Path, PathBuf},
@@ -17,7 +17,7 @@ use crate::{
     system::{System, read, remove, write},
 };
 
-/// `npm run hub` in `vscode/` makes it, and a test there says when it's old.
+/// `scripts/vscode.py` makes it from the commit in `data/vscode.json`, and says when it's old.
 static PACKAGE: &[u8] = include_bytes!("../../data/vscode.vsix");
 const ID: &str = "themespace.themespace";
 const BOTH: [Appearance; 2] = [Appearance::Light, Appearance::Dark];

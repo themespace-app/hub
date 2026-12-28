@@ -21,14 +21,25 @@ website's image is also built without Git.
   to the new commit when its own checks pass with it.
 - The website serves `core/typefaces` as `/typefaces`, through a link in `web/public`.
 - Files the hub ships, or must match, are made by `core` too (`hubFiles` in
-  `lib/rust-fixtures.ts`), and are checked where the hub lives.
+  `lib/rust-fixtures.ts`). `npm run fixtures` in the hub's `cli` writes them.
 - Apps in Rust use `core` from Git. Nothing is on npm or crates.io yet.
+
+## How the parts find each other
+
+- The website builds the Companion people download, from the `browser-extension` commit it has as
+  the submodule `extension/`. That one brings its own `core`, the commit its tests passed with.
+- The hub carries a built copy of the VS Code extension, made by `scripts/vscode.py` from the
+  commit in `data/vscode.json`. The hub's checks build it again and compare.
+- The VS Code extension's tests with the real hub need the hub's repository beside it, or its
+  place in `THEMESPACE_HUB`.
+- These specs live in the hub's repository.
 
 ## Steps
 
 - [x] `website`
 - [x] `core`
-- [ ] `hub`, `browser-extension`, `vscode`
+- [x] `hub`, `browser-extension`, `vscode`
 - [ ] The plugins
 
-History moves with the files. The first repository stays at `hashimkarim/themespace`.
+History moves with the files. The first repository stays at `hashimkarim/themespace`. Each part was cut with
+`git filter-repo`, keeping its folders and moving them to the top.

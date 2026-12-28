@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["tests"]
+  "include": ["tests", "fixtures.ts"]
 }

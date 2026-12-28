@@ -11,7 +11,7 @@ import { cli } from "./program";
 
 /**
  * A stand-in for the website's sign-in routes, whose real behaviour is tested
- * in web/scripts/test-api.ts. `answers` are what each poll gets, in order.
+ * in the website's web/scripts/test-api.ts. `answers` are what each poll gets, in order.
  */
 async function start(t: TestContext, answers: string[], page?: string) {
   const home = await mkdtemp(join(tmpdir(), "themespace-test-"));
