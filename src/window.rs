@@ -3,6 +3,7 @@
 mod account;
 mod apps;
 mod board;
+mod explore;
 mod history;
 mod keeper;
 mod logo;

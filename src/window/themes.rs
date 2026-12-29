@@ -9,7 +9,9 @@ use themespace::{Appearance, Color, Tab, Theme, hub::Pair, theme_link};
 use themespace_egui::color32;
 
 use super::{
-    Act, Look, Window, logo,
+    Act, Look, Window,
+    explore::CLASSICS,
+    logo,
     look::{self, Key, line, write, write_middle},
     waiting::{has, only},
 };
@@ -24,9 +26,10 @@ const WORN: usize = 8;
 const HOME: &str = "https://themespace.app";
 
 #[derive(Clone, Copy, Default, PartialEq)]
-enum Show {
+pub(super) enum Show {
     #[default]
     All,
+    Classics,
     InUse,
     Yours,
     Light,
@@ -209,6 +212,17 @@ impl Window {
         added.iter().any(|added| added.theme.id == theme.id)
     }
 
+    pub(super) fn belongs(&self, theme: &Theme, show: Show, worn: bool) -> bool {
+        match show {
+            Show::All => true,
+            Show::Classics => CLASSICS.contains(&theme.name.as_str()),
+            Show::InUse => worn,
+            Show::Yours => self.is_yours(theme),
+            Show::Light => has(theme, Appearance::Light),
+            Show::Dark => has(theme, Appearance::Dark),
+        }
+    }
+
     /// "Yours", or who made it.
     pub(super) fn by(&self, theme: &Theme) -> String {
         match self.is_yours(theme) {
@@ -274,13 +288,7 @@ impl Window {
         let order = library.order.as_ref().unwrap_or(&empty);
         let worn = |theme: &Theme| order.apps.get(&theme.id).copied().unwrap_or(0);
         let mut left = every;
-        left.retain(|theme| match library.show {
-            Show::All => true,
-            Show::InUse => worn(theme) > 0,
-            Show::Yours => self.is_yours(theme),
-            Show::Light => has(theme, Appearance::Light),
-            Show::Dark => has(theme, Appearance::Dark),
-        });
+        left.retain(|theme| self.belongs(theme, library.show, worn(theme) > 0));
         if !library.query.trim().is_empty() {
             let mut found: Vec<_> = left
                 .into_iter()

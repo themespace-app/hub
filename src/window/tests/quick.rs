@@ -131,6 +131,50 @@ fn the_apps_page_has_it_too() {
 }
 
 #[test]
+fn it_opens_on_a_short_list_and_finds_them_all() {
+    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "matcha")]);
+    let mut h = desk.open(1100.0);
+    open(&mut h, "Paint, on its own");
+    let row = |h: &Harness<'_, Window>, name| h.query_by_label(name).is_some();
+    // What it has on, and the classics.
+    assert!(row(&h, "Matcha") && row(&h, "Catppuccin") && !row(&h, "Comfy"));
+    typed(&mut h, "comfy");
+    assert!(row(&h, "Comfy"));
+    press(&mut h, Key::Enter);
+    assert_eq!(desk.shows("Paint"), ["comfy", "comfy"]);
+
+    // By click, and by the Tab key while the search keeps the keyboard.
+    open(&mut h, "Paint, on its own");
+    click(&mut h, "In use");
+    assert!(row(&h, "Comfy") && row(&h, "Dracula") && !row(&h, "Nord"));
+    h.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    h.run();
+    assert!(!row(&h, "Comfy") && !row(&h, "Dracula"));
+    press(&mut h, Key::Tab);
+    typed(&mut h, "dracula");
+    assert!(row(&h, "Dracula") && !row(&h, "Comfy"));
+}
+
+#[test]
+fn a_color_looks_through_them_all() {
+    let desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    open(&mut h, "Paint, on its own");
+    let row = |h: &Harness<'_, Window>, name| h.query_by_label(name).is_some();
+    click(&mut h, "Black");
+    typed(&mut h, "vesper");
+    assert!(row(&h, "Vesper"));
+    click(&mut h, "Red");
+    assert!(!row(&h, "Vesper"));
+    click(&mut h, "Red");
+    assert!(row(&h, "Vesper"));
+    // Vesper's black page is its dark one.
+    click(&mut h, "Black");
+    click(&mut h, "Light");
+    assert!(!row(&h, "Vesper"));
+}
+
+#[test]
 fn it_never_covers_what_accepts_it() {
     let apps = ["Kettle", "Mail", "Notes", "Paint", "Sketch"].map(|app| (app, "nord"));
     for size in [vec2(1100.0, 750.0), vec2(1100.0, 600.0)] {
@@ -189,6 +233,11 @@ fn quick_pictures() {
             save(&mut h, "menu");
             click(&mut h, "Change theme");
             save(&mut h, "list");
+            for (name, picture) in [("Yours", "yours"), ("All", "all"), ("Purple", "color")] {
+                click(&mut h, name);
+                save(&mut h, picture);
+            }
+            click(&mut h, "Purple");
             typed(&mut h, "blue");
             save(&mut h, "found");
             h.key_press_modifiers(Modifiers::COMMAND, Key::A);

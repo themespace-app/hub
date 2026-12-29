@@ -166,8 +166,16 @@ in the sidebar once it does something.
 - A group's own menu has its theme, **Rename** and **Split up**.
 - **The quick list** changes a theme without leaving the Board or Apps. **Change theme** opens it
   in both, for the group if the app is in one.
-  - A search field that says what it's for and is ready to type in, then every theme in rows: what it looks like in light
-    and dark, and its name. The search is the one in Themes, colors included.
+  - A search field that says what it's for and is ready to type in, then every theme in rows:
+    what it looks like in light and dark, and its name. The search is the one in Themes, colors
+    included.
+  - Under the search, tabs: **Classics**, **Yours**, **In use**, **Light**, **Dark** and
+    **All**. The Tab key goes through them. It opens on Classics, the few widely known themes that
+    the website's Explore opens on, after what the piece has on: nobody should have to scroll
+    through hundreds. Typing or picking a color there goes to All, so both look through every theme.
+  - Under those, a row of colors, sorted by a theme's page as on Explore: an accent is blue in
+    most themes. One click leaves only that color, another brings the rest back. A tab, a color
+    and a search all count together.
   - What the piece wears comes first, then what other apps wear, the person's own, and the rest.
     The order stays put while the list is open. A check marks what it wears, or a sun or moon if
     that's only for one mode.

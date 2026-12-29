@@ -1,41 +1,63 @@
 //! A short list of themes beside what they're for, so changing one doesn't mean leaving
 //! the page.
 use eframe::egui::{
-    Id, Key, Modifiers, Pos2, Rect, Response, Role, ScrollArea, Sense, Stroke, StrokeKind, Ui,
-    WidgetInfo, pos2, vec2,
+    Color32, Id, Key, Modifiers, Pos2, Rect, Response, Role, ScrollArea, Sense, Stroke, StrokeKind,
+    Ui, WidgetInfo, pos2, vec2,
 };
 use themespace::{Appearance, Theme};
 
 use super::{
     Act, Look, Window,
     board::{Row, popup},
+    explore::{CLASSICS, Tint},
     look::{self, Sign, line, write},
-    themes::{fits, half, search_field},
+    themes::{Show, fits, half, search_field},
     waiting::{has, only},
 };
 
-const WIDE: f32 = 264.0;
+const WIDE: f32 = 300.0;
 const ROW: f32 = 38.0;
 /// How many rows there's room for, in a tall enough window.
 const SEEN: f32 = 7.5;
 /// What's over and under the rows.
-const REST: f32 = 100.0;
+const REST: f32 = 170.0;
 /// Between the list and the window's edge, or the changes.
 const EDGE: f32 = 8.0;
+
+/// The one it opens on is short. The Themes page has the rest too.
+const TABS: [(Show, &str); 6] = [
+    (Show::Classics, "Classics"),
+    (Show::Yours, "Yours"),
+    (Show::InUse, "In use"),
+    (Show::Light, "Light"),
+    (Show::Dark, "Dark"),
+    (Show::All, "All"),
+];
 
 pub struct Quick {
     /// The group or app it's for.
     of: String,
     query: String,
+    show: Show,
+    color: Option<Tint>,
     /// The row the keyboard is on.
     at: usize,
     /// What was worn when it opened, so rows stay put while someone tries a few.
     first: Vec<String>,
+    /// How many of those are its own.
+    had: usize,
     moved: bool,
     offset: f32,
 }
 
 impl Quick {
+    /// The classics are only where it starts: looking for something looks through them all.
+    fn widen(&mut self) {
+        if self.show == Show::Classics {
+            self.show = Show::All;
+        }
+    }
+
     pub fn is_typing(&self) -> bool {
         !self.query.is_empty()
     }
@@ -47,9 +69,13 @@ impl Window {
         let pairs = std::iter::once(of.to_owned())
             .chain(others)
             .filter_map(|id| self.wears(&id));
+        let had = if self.wears(of).is_some() { 2 } else { 0 };
         Quick {
+            had,
             of: of.to_owned(),
             query: String::new(),
+            show: Show::Classics,
+            color: None,
             at: 0,
             first: pairs.flat_map(|p| [p.light.id, p.dark.id]).collect(),
             moved: false,
@@ -89,6 +115,21 @@ impl Window {
 
     fn quick_themes(&self, quick: &Quick) -> Vec<&Theme> {
         let mut themes = self.every();
+        themes.retain(|theme| {
+            let worn = quick.first.contains(&theme.id);
+            let modes = match quick.show {
+                Show::Light => &[Appearance::Light][..],
+                Show::Dark => &[Appearance::Dark],
+                _ => &[Appearance::Light, Appearance::Dark],
+            };
+            let is_in = |color| {
+                let pages = modes.iter().filter_map(|mode| theme.palette(*mode));
+                pages.map(|p| Tint::of(p.background)).any(|c| c == color)
+            };
+            // What it had on is always there to go back to.
+            let had = quick.show == Show::Classics && quick.first[..quick.had].contains(&theme.id);
+            (had || self.belongs(theme, quick.show, worn)) && quick.color.is_none_or(is_in)
+        });
         if quick.is_typing() {
             themes.retain(|theme| fits(theme, &quick.query).is_some());
             themes.sort_by_key(|theme| fits(theme, &quick.query));
@@ -96,7 +137,12 @@ impl Window {
         }
         themes.sort_by_key(|theme| {
             let first = quick.first.iter().position(|id| *id == theme.id);
-            (first.unwrap_or(usize::MAX), !self.is_yours(theme))
+            let classic = CLASSICS.iter().position(|name| *name == theme.name);
+            (
+                first.unwrap_or(usize::MAX),
+                !self.is_yours(theme),
+                classic.unwrap_or(usize::MAX),
+            )
         });
         themes
     }
@@ -110,6 +156,60 @@ impl Window {
         act
     }
 
+    /// The tabs and colors. Whether one was chosen.
+    fn quick_filters(
+        &self,
+        ui: &mut Ui,
+        quick: &mut Quick,
+        [back, next]: [bool; 2],
+        look: &Look,
+    ) -> bool {
+        let at = ui.allocate_exact_size(vec2(WIDE, 32.0), Sense::hover()).0;
+        let now = TABS.iter().position(|(show, _)| *show == quick.show);
+        let now = now.unwrap_or(0);
+        let mut chosen = look::segment(ui, at, &TABS.map(|(_, name)| name), now, look);
+        if back || next {
+            let step = if next { 1 } else { TABS.len() - 1 };
+            chosen = Some((now + step) % TABS.len());
+        }
+        if let Some(i) = chosen {
+            quick.show = TABS[i].0;
+        }
+        ui.add_space(2.0);
+        let row = ui.allocate_exact_size(vec2(WIDE, 30.0), Sense::hover()).0;
+        let wide = WIDE / Tint::ALL.len() as f32;
+        for (i, (color, name, fill)) in Tint::ALL.into_iter().enumerate() {
+            let left = row.min + vec2(wide * i as f32, 0.0);
+            let area = Rect::from_min_size(left, vec2(wide, row.height()));
+            let dot = ui.interact(area, ui.scope_id().with(name), Sense::CLICK);
+            let is_on = quick.color == Some(color);
+            dot.widget_info(|| WidgetInfo::selected(Role::Button, true, is_on, name));
+            let [_, r, g, b] = u32::to_be_bytes(fill);
+            let fill = Color32::from_rgb(r, g, b);
+            // The others step back, so the chosen one is easy to find.
+            let much = if quick.color.is_some() && !is_on && !dot.hovered() {
+                0.4
+            } else {
+                1.0
+            };
+            let size = if dot.hovered() || is_on { 8.0 } else { 7.0 };
+            let painter = ui.painter();
+            painter.circle_filled(area.center(), size, fill.gamma_multiply(much));
+            // Black or white would be lost on the list otherwise.
+            let edge = Stroke::new(1.0, look.quiet.gamma_multiply(0.5));
+            painter.circle_stroke(area.center(), size, edge);
+            if is_on {
+                painter.circle_stroke(area.center(), 11.0, Stroke::new(2.0, look.ink));
+            }
+            if dot.clicked() {
+                quick.color = (!is_on).then_some(color);
+                quick.widen();
+                chosen = Some(now);
+            }
+        }
+        chosen.is_some()
+    }
+
     fn quick_rows(&self, ui: &mut Ui, by: Id, quick: &mut Quick, look: &Look) -> Option<Act> {
         ui.set_width(WIDE);
         ui.spacing_mut().item_spacing.y = 0.0;
@@ -117,6 +217,8 @@ impl Window {
         // Before the search field sees them.
         let by_keys = key(ui, Key::ArrowDown) as isize - key(ui, Key::ArrowUp) as isize;
         let entered = key(ui, Key::Enter);
+        let back = ui.input_mut(|i| i.consume_key(Modifiers::SHIFT, Key::Tab));
+        let next = key(ui, Key::Tab);
 
         let at = ui.allocate_exact_size(vec2(WIDE, 34.0), Sense::hover()).0;
         // The list can be over what it's for.
@@ -127,8 +229,13 @@ impl Window {
         }
         if field.changed() {
             (quick.at, quick.moved) = (0, true);
+            quick.widen();
         }
         ui.add_space(8.0);
+        if self.quick_filters(ui, quick, [back, next], look) {
+            (quick.at, quick.moved) = (0, true);
+        }
+        ui.add_space(4.0);
 
         let themes = self.quick_themes(quick);
         if by_keys != 0 {
@@ -164,7 +271,12 @@ impl Window {
         }
         if themes.is_empty() {
             let area = ui.allocate_exact_size(vec2(WIDE, height), Sense::hover()).0;
-            let text = "No theme like that. Try a color, like blue.";
+            let text = match (quick.show, quick.color) {
+                _ if quick.is_typing() => "No theme like that. Try a color, like blue.",
+                (Show::Yours, None) => "Themes you make or add appear here.",
+                (Show::InUse, None) => "No app is wearing a theme yet.",
+                _ => "None in that color here.",
+            };
             look::write_middle(
                 ui.painter(),
                 area.center_top() + vec2(0.0, 28.0),
