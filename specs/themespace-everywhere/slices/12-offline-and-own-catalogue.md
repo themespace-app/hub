@@ -1,7 +1,7 @@
 # 12 Offline apps, and a catalogue the developer chooses
 
 **Unlocks:** an app can offer themes without ever contacting anyone, with exactly
-the themes its developer picked, or go online for Explore and people's own themes.
+the themes its developer picked, or go online for what people publish and people's own themes.
 Asked for on 2026-12-20: "Themespace should be able to work fully offline", "let
 devs choose … They should decide the catalogue", "local by default", "share link",
 "import themes from themespace links".
@@ -41,13 +41,13 @@ a private theme comes from a ThemeSpace window. With `signIn="code"` they all do
 |---|---|---|
 | The catalogue, making, editing, files, JSON | Yes | Yes |
 | Codes and links | The catalogue's; links that carry the theme | Any shared theme |
-| Tabs | All, Added | All, Mine, Explore |
+| Tabs | All, Favorites, Mine, In use, Collections | the same, with Community among the collections |
 | Sign in, the account's themes | No | In the account menu, and in Mine |
 | Export and import all your themes | Yes | Yes |
 | Copy link, upload | No | Yes |
 
 Local first, online too: "Add a theme" opens on the catalogue and asks nothing.
-ThemeSpace is asked only when someone opens Explore, presses "Search ThemeSpace"
+ThemeSpace is asked only when someone opens Community, presses "Search ThemeSpace"
 under a search in All, adds a code or link the app doesn't have, or signs in. Mine
 asks for the account's themes when it's opened while signed in. So All no longer
 includes published themes (slice 10 had them for a few hours).
