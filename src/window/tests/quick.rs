@@ -130,48 +130,94 @@ fn the_apps_page_has_it_too() {
     }
 }
 
-#[test]
-fn it_opens_on_a_short_list_and_finds_them_all() {
-    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "matcha")]);
-    let mut h = desk.open(1100.0);
-    open(&mut h, "Paint, on its own");
-    let row = |h: &Harness<'_, Window>, name| h.query_by_label(name).is_some();
-    // What it has on, and the classics.
-    assert!(row(&h, "Matcha") && row(&h, "Catppuccin") && !row(&h, "Comfy"));
-    typed(&mut h, "comfy");
-    assert!(row(&h, "Comfy"));
-    press(&mut h, Key::Enter);
-    assert_eq!(desk.shows("Paint"), ["comfy", "comfy"]);
-
-    // By click, and by the Tab key while the search keeps the keyboard.
-    open(&mut h, "Paint, on its own");
-    click(&mut h, "In use");
-    assert!(row(&h, "Comfy") && row(&h, "Dracula") && !row(&h, "Nord"));
-    h.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
-    h.run();
-    assert!(!row(&h, "Comfy") && !row(&h, "Dracula"));
-    press(&mut h, Key::Tab);
-    typed(&mut h, "dracula");
-    assert!(row(&h, "Dracula") && !row(&h, "Comfy"));
+fn row(h: &Harness<'_, Window>, name: &str) -> bool {
+    h.query_by_label(name).is_some()
 }
 
 #[test]
-fn a_color_looks_through_them_all() {
+fn favorites_stay() {
+    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
+    let mut h = desk.open(1100.0);
+    open(&mut h, "Paint, on its own");
+    typed(&mut h, "kanagawa");
+    click(&mut h, "Add Kanagawa to favorites");
+    // A star is only a star.
+    assert!(!says(&h, "Accept"));
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    press(&mut h, Key::Delete);
+    click(&mut h, "Favorites");
+    assert!(row(&h, "Kanagawa") && !row(&h, "Nord"));
+    // It doesn't jump away, so a slip can be undone.
+    click(&mut h, "Take Kanagawa out of favorites");
+    click(&mut h, "Add Kanagawa to favorites");
+    drop(h);
+
+    let mut h = desk.open(1100.0);
+    open(&mut h, "Paint, on its own");
+    click(&mut h, "Favorites");
+    click(&mut h, "Kanagawa");
+    assert_eq!(desk.shows("Paint"), ["kanagawa", "kanagawa"]);
+    click(&mut h, "Take Kanagawa out of favorites");
+    click(&mut h, "All");
+    click(&mut h, "Favorites");
+    assert!(!row(&h, "Kanagawa"));
+}
+
+#[test]
+fn a_collection_is_opened_first() {
+    let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "matcha")]);
+    let mut h = desk.open(1100.0);
+    open(&mut h, "Paint, on its own");
+    // By the Tab key, while the search keeps the keyboard.
+    h.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    h.run();
+    assert!(row(&h, "Atelier") && !row(&h, "Matcha"));
+    // Enter opens the first one, and only the next puts a theme on.
+    press(&mut h, Key::Enter);
+    assert!(row(&h, "Catppuccin") && !row(&h, "Atelier") && !says(&h, "Accept"));
+    click(&mut h, "Classics");
+    assert!(row(&h, "Atelier"));
+    // A search there is for themes.
+    typed(&mut h, "comfy");
+    assert!(row(&h, "Comfy"));
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    press(&mut h, Key::Delete);
+    click(&mut h, "Collections");
+    click(&mut h, "Black Metal");
+    click(&mut h, "Black Metal (Bathory)");
+    assert_eq!(desk.shows("Paint")[1], "black-metal-bathory");
+    click(&mut h, "In use");
+    assert!(row(&h, "Matcha") && row(&h, "Dracula") && !row(&h, "Comfy"));
+    press(&mut h, Key::Tab);
+    assert!(row(&h, "Atelier"));
+}
+
+#[test]
+fn a_side_and_a_color_leave_out_the_rest() {
     let desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);
     let mut h = desk.open(1100.0);
     open(&mut h, "Paint, on its own");
-    let row = |h: &Harness<'_, Window>, name| h.query_by_label(name).is_some();
-    click(&mut h, "Black");
     typed(&mut h, "vesper");
-    assert!(row(&h, "Vesper"));
-    click(&mut h, "Red");
-    assert!(!row(&h, "Vesper"));
-    click(&mut h, "Red");
-    assert!(row(&h, "Vesper"));
-    // Vesper's black page is its dark one.
     click(&mut h, "Black");
-    click(&mut h, "Light");
+    assert!(row(&h, "Vesper"));
+    click(&mut h, "Red");
     assert!(!row(&h, "Vesper"));
+    click(&mut h, "Red");
+    assert!(row(&h, "Vesper"));
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    typed(&mut h, "nordfox");
+    // It's only dark.
+    click(&mut h, "Show: All");
+    click(&mut h, "Show Light");
+    assert!(!row(&h, "Nordfox") && !row(&h, "Show Light"));
+    press(&mut h, Key::Escape);
+    // Someone who only wants light ones wants that the next time too.
+    open(&mut h, "Paint, on its own");
+    typed(&mut h, "nordfox");
+    assert!(!row(&h, "Nordfox"));
+    click(&mut h, "Show: Light");
+    click(&mut h, "Show Dark");
+    assert!(row(&h, "Nordfox"));
 }
 
 #[test]
@@ -233,10 +279,20 @@ fn quick_pictures() {
             save(&mut h, "menu");
             click(&mut h, "Change theme");
             save(&mut h, "list");
-            for (name, picture) in [("Yours", "yours"), ("All", "all"), ("Purple", "color")] {
+            click(&mut h, "Add Matcha to favorites");
+            click(&mut h, "Collections");
+            save(&mut h, "collections");
+            click(&mut h, "Atelier");
+            save(&mut h, "collection");
+            click(&mut h, "Show: All");
+            save(&mut h, "sides");
+            click(&mut h, "Show All");
+            for (name, picture) in [("Favorites", "favorites"), ("Mine", "mine"), ("All", "all")] {
                 click(&mut h, name);
                 save(&mut h, picture);
             }
+            click(&mut h, "Purple");
+            save(&mut h, "color");
             click(&mut h, "Purple");
             typed(&mut h, "blue");
             save(&mut h, "found");

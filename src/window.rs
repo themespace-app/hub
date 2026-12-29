@@ -111,6 +111,9 @@ struct Saved {
     /// The newest first.
     #[serde(default)]
     looks: Vec<SavedLook>,
+    /// Themes with a star, by ID.
+    #[serde(default)]
+    favorites: Vec<String>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -166,6 +169,8 @@ enum Act {
         theme: Box<Theme>,
         mode: Option<Appearance>,
     },
+    /// Adds a theme to the favorites, or takes it out.
+    Star(String),
     /// For one mode, or both.
     Accept(Vec<String>, Option<Appearance>),
     Reject(Vec<String>, Option<Appearance>),
@@ -260,6 +265,8 @@ pub struct Window {
     joining: Option<String>,
     /// The list of themes in a menu, while it's open.
     quick: Option<Quick>,
+    /// The side the short list was last left on.
+    quick_side: Option<Appearance>,
     /// The app History is only about.
     past_of: Option<String>,
     start: fn(&Path) -> io::Result<()>,
@@ -314,6 +321,7 @@ impl Window {
             pair: None,
             joining: None,
             quick: None,
+            quick_side: None,
             past_of: None,
             start: system::start,
         };
@@ -515,6 +523,14 @@ impl Window {
                     self.preview = None;
                 }
                 self.put_on(&id, &theme, mode);
+                return;
+            }
+            Act::Star(id) => {
+                let favorites = &mut self.now.favorites;
+                match favorites.iter().position(|starred| *starred == id) {
+                    Some(at) => drop(favorites.remove(at)),
+                    None => favorites.push(id),
+                }
                 return;
             }
             Act::Reject(mut ids, mode) => {

@@ -726,7 +726,7 @@ fn a_second_hub_says_why_it_cannot_change_themes() {
 
 #[test]
 fn the_switch_goes_there_and_back() {
-    let mut desk = Desk::new(&[("Notes", "dracula")]);
+    let desk = Desk::new(&[("Notes", "dracula")]);
     let mut h = desk.open(1100.0);
     let side = |h: &Harness<'_, Window>| h.state().looks.unwrap().1.appearance;
     let toggled = |h: &Harness<'_, Window>| {

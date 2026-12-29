@@ -200,7 +200,7 @@ impl<'a> Row<'a> {
         }
     }
 
-    fn show(
+    pub(super) fn show(
         self,
         ui: &mut Ui,
         look: &Look,
