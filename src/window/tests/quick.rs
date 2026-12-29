@@ -131,6 +131,33 @@ fn the_apps_page_has_it_too() {
 }
 
 #[test]
+fn it_never_covers_what_accepts_it() {
+    let apps = ["Kettle", "Mail", "Notes", "Paint", "Sketch"].map(|app| (app, "nord"));
+    for size in [vec2(1100.0, 750.0), vec2(1100.0, 600.0)] {
+        let desk = Desk::new(&apps);
+        let mut h = desk.open_at(size);
+        click(&mut h, "Apps");
+        for app in ["Sketch", "Paint"] {
+            click(&mut h, &format!("Change {app}'s theme"));
+            let all = h.get_by_label_contains("All themes").rect();
+            typed(&mut h, "gruvbox");
+            click(&mut h, "Gruvbox");
+            assert_eq!(h.get_by_label_contains("All themes").rect(), all);
+            let label = if app == "Sketch" {
+                "both changes to"
+            } else {
+                "all"
+            };
+            for answer in ["Accept", "Reject"] {
+                let answer = h.get_by_label_contains(&format!("{answer} {label}")).rect();
+                assert!(all.bottom() < answer.top(), "{size}: {all} {answer}");
+            }
+            press(&mut h, Key::Escape);
+        }
+    }
+}
+
+#[test]
 #[ignore = "makes pictures to look at"]
 fn quick_pictures() {
     let out = PathBuf::from(std::env::var("SHOTS").unwrap());

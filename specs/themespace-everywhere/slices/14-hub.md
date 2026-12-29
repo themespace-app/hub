@@ -175,7 +175,7 @@ in the sidebar once it does something.
     The row's end says so, in place of the mark, while the mouse is on a half.
     It waits to be accepted like any other change. The list stays open, so someone can try a few
     and see each on the piece beside it. A click anywhere else closes it, and still does what it
-    was for, so Accept takes one click.
+    was for, so Accept takes one click. It opens high enough up to leave the changes in sight.
   - The up and down arrows go through the list and Enter puts one on and closes it. Escape closes it.
   - **All themes** at its foot opens Themes for the same piece, for cards, filters and previews.
 - The arrow keys move the piece or group with focus.

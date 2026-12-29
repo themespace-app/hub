@@ -18,6 +18,10 @@ const WIDE: f32 = 264.0;
 const ROW: f32 = 38.0;
 /// How many rows there's room for, in a tall enough window.
 const SEEN: f32 = 7.5;
+/// What's over and under the rows.
+const REST: f32 = 100.0;
+/// Between the list and the window's edge, or the changes.
+const EDGE: f32 = 8.0;
 
 pub struct Quick {
     /// The group or app it's for.
@@ -53,13 +57,33 @@ impl Window {
         }
     }
 
+    /// How tall the rows are, all together: the same whatever is found, so it stays put.
+    fn rows_height(&self, quick: &Quick, window: f32) -> f32 {
+        let room = window - self.changes_with(&quick.of, window) - EDGE * 2.0 - REST;
+        (ROW * SEEN).min(room).max(ROW * 3.0)
+    }
+
+    /// What the list opens beside, moved high enough up to leave the changes in sight.
+    pub(super) fn quick_beside(&self, by: &Response) -> Option<Rect> {
+        let quick = self.quick.as_ref()?;
+        let (at, window) = (by.interact_rect, by.ctx.content_rect());
+        let lowest = window.bottom()
+            - self.changes_with(&quick.of, window.height())
+            - EDGE
+            - REST
+            - self.rows_height(quick, window.height());
+        let top = at.top().min(lowest).max(window.top() + EDGE);
+        Some(at.translate(vec2(0.0, top - at.top())))
+    }
+
     /// The list on its own, under a button.
     pub(super) fn quick_menu(&mut self, button: &Response, of: &str, look: &Look) -> Option<Act> {
         if button.clicked() {
             self.quick = Some(self.quick_list(of));
         }
         let mut act = None;
-        popup(button, |ui| act = self.quick(ui, button.id, look));
+        let at = self.quick_beside(button);
+        popup(button, at, |ui| act = self.quick(ui, button.id, look));
         act
     }
 
@@ -126,9 +150,7 @@ impl Window {
             ui.close();
         }
 
-        // As tall whatever is found, so it stays where it is.
-        let most = ui.ctx().content_rect().height() * 0.75 - 100.0;
-        let height = (ROW * SEEN).min(most);
+        let height = self.rows_height(quick, ui.ctx().content_rect().height());
         let mut scroll = ScrollArea::vertical()
             .id_salt("quick")
             .max_height(height)

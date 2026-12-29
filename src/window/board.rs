@@ -149,7 +149,7 @@ fn draw_tab(ui: &Ui, painter: &Painter, plate: Rect, name: &str, hot: bool, look
 
 /// What someone can do with something on the board. It opens on a click.
 pub fn menu(response: &Response, title: &str, wears: &str, add: impl FnOnce(&mut Ui)) {
-    popup(response, |ui| {
+    popup(response, None, |ui| {
         ui.label(RichText::new(title).variation(b"wght", 650.0));
         ui.label(RichText::new(wears).small().weak());
         ui.add_space(4.0);
@@ -157,11 +157,14 @@ pub fn menu(response: &Response, title: &str, wears: &str, add: impl FnOnce(&mut
     });
 }
 
-pub(super) fn popup(response: &Response, add: impl FnOnce(&mut Ui)) {
+pub(super) fn popup(response: &Response, at: Option<Rect>, add: impl FnOnce(&mut Ui)) {
     if response.secondary_clicked() {
         Popup::toggle_id(&response.ctx, Popup::default_response_id(response));
     }
-    Popup::menu(response)
+    let popup = Popup::menu(response);
+    let beside = at.map_or_else(|| popup.get_anchor(), Into::into);
+    popup
+        .anchor(beside)
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         // Beside it, so it stays in sight.
         .align(RectAlign::RIGHT_START)
@@ -575,7 +578,8 @@ impl Window {
             self.quick = None;
         }
         let mut act = self.keys(ui, &response, id);
-        popup(&response, |ui| {
+        let at = self.quick_beside(&response);
+        popup(&response, at, |ui| {
             if self.quick.is_some() {
                 act = self.quick(ui, response.id, look);
                 return;
@@ -734,7 +738,8 @@ impl Window {
             (self.joining, self.quick) = (None, None);
         }
         let mut act = self.keys(ui, response, id);
-        popup(response, |ui| {
+        let at = self.quick_beside(response);
+        popup(response, at, |ui| {
             if self.quick.is_some() {
                 act = self.quick(ui, response.id, look);
                 return;

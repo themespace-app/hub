@@ -555,6 +555,17 @@ impl Window {
         act
     }
 
+    /// How much of the window the bar covers once this one changes too.
+    pub(super) fn changes_with(&self, id: &str, window: f32) -> f32 {
+        let others = self.changes.pairs.keys().filter(|other| *other != id);
+        let others: usize = others.map(|id| self.modes(id).len()).sum();
+        let rows = match self.changes.folded {
+            true => 0.0,
+            false => (line_height(others == 0) * (2 + others) as f32).min(most(window)),
+        };
+        14.0 + HEAD + rows
+    }
+
     fn staged(&mut self, ui: &mut Ui, width: f32, look: &Look) -> Option<Act> {
         let order: Vec<_> = self.in_order();
         let ids: Vec<_> = order
@@ -573,7 +584,7 @@ impl Window {
         let one = ids.len() == 1 && lines.len() > 1;
         let narrow = width <= 420.0;
         if lines.len() > 1 {
-            let row = ui.allocate_exact_size(vec2(width, 56.0), Sense::hover()).0;
+            let row = ui.allocate_exact_size(vec2(width, HEAD), Sense::hover()).0;
             divide(ui, row, self.preview.is_some(), look);
             // There's only room for its name.
             let folds = !(one && narrow);
@@ -630,8 +641,8 @@ impl Window {
                 return act;
             }
         }
-        let most = (ui.ctx().content_rect().height() * 0.4).max(110.0);
-        let tall = if one { 44.0 } else { 52.0 };
+        let most = most(ui.ctx().content_rect().height());
+        let tall = line_height(one);
         let mut rows = |ui: &mut Ui| {
             for (i, (id, mode)) in lines.iter().enumerate() {
                 let row = ui.allocate_exact_size(vec2(width, tall), Sense::hover()).0;
@@ -736,6 +747,19 @@ impl Window {
         }
         act
     }
+}
+
+/// The row over what's changing, which has its name or how many there are.
+const HEAD: f32 = 56.0;
+
+/// Whether it's the light and dark of only one thing: its name isn't said again.
+fn line_height(one: bool) -> f32 {
+    if one { 44.0 } else { 52.0 }
+}
+
+/// How tall the rows get before they scroll.
+fn most(window: f32) -> f32 {
+    (window * 0.4).max(110.0)
 }
 
 fn answer(yes: bool, ids: Vec<String>, mode: Option<Appearance>) -> Act {
