@@ -149,7 +149,7 @@ fn named(color: Color) -> Option<&'static [&'static str]> {
 }
 
 /// How well a theme fits a search, less is better. `None` when it doesn't.
-fn fits(theme: &Theme, query: &str) -> Option<u8> {
+pub(super) fn fits(theme: &Theme, query: &str) -> Option<u8> {
     let query = query.trim().to_lowercase();
     if theme.name.to_lowercase().starts_with(&query) {
         return Some(0);
@@ -204,7 +204,7 @@ impl Window {
         act
     }
 
-    fn is_yours(&self, theme: &Theme) -> bool {
+    pub(super) fn is_yours(&self, theme: &Theme) -> bool {
         let added = self.now.settings.added();
         added.iter().any(|added| added.theme.id == theme.id)
     }
@@ -218,7 +218,7 @@ impl Window {
     }
 
     /// Every theme there is, once: the hub's, the person's own, and any other that's worn.
-    fn every(&self) -> Vec<&Theme> {
+    pub(super) fn every(&self) -> Vec<&Theme> {
         let mut every = self.now.settings.search(Tab::All, "");
         let worn = self.shown.apps.iter().chain(&self.board.apps);
         for theme in worn
@@ -455,25 +455,7 @@ impl Window {
     }
 
     fn search(&self, ui: &mut Ui, at: Rect, library: &mut Library, look: &Look) {
-        ui.painter().rect_filled(at, 9, look.rail);
-        let edge = Stroke::new(1.0, look.line.gamma_multiply(0.6));
-        ui.painter().rect_stroke(at, 9, edge, StrokeKind::Inside);
-        let edit = TextEdit::singleline(&mut library.query)
-            .id(Id::unique("search"))
-            .hint_text("Search by name or color")
-            .frame(eframe::egui::Frame::NONE)
-            .align(eframe::egui::Align2::LEFT_CENTER)
-            .desired_width(at.width() - 24.0);
-        let field = ui.put(at.shrink2(vec2(12.0, 4.0)), edit);
-        field.widget_info(|| {
-            let mut info = WidgetInfo::labeled(Role::SearchInput, true, "Search themes");
-            info.current_text_value = Some(library.query.clone());
-            info
-        });
-        if field.has_focus() {
-            ui.painter()
-                .rect_stroke(at, 9, Stroke::new(2.0, look.accent), StrokeKind::Inside);
-        }
+        let field = search_field(ui, at, "search", &mut library.query, look);
         if field.changed() {
             library.searched();
         }
@@ -1035,6 +1017,36 @@ pub fn half(pair: &Pair, appearance: Appearance) -> &Theme {
         Appearance::Light => &pair.light,
         Appearance::Dark => &pair.dark,
     }
+}
+
+/// Where someone types to find a theme.
+pub(super) fn search_field(
+    ui: &mut Ui,
+    at: Rect,
+    id: &str,
+    query: &mut String,
+    look: &Look,
+) -> Response {
+    ui.painter().rect_filled(at, 9, look.rail);
+    let edge = Stroke::new(1.0, look.line.gamma_multiply(0.6));
+    ui.painter().rect_stroke(at, 9, edge, StrokeKind::Inside);
+    let edit = TextEdit::singleline(query)
+        .id(Id::unique(id))
+        .hint_text("Search by name or color")
+        .frame(eframe::egui::Frame::NONE)
+        .align(eframe::egui::Align2::LEFT_CENTER)
+        .desired_width(at.width() - 24.0);
+    let field = ui.put(at.shrink2(vec2(12.0, 4.0)), edit);
+    field.widget_info(|| {
+        let mut info = WidgetInfo::labeled(Role::SearchInput, true, "Search themes");
+        info.current_text_value = Some(query.clone());
+        info
+    });
+    if field.has_focus() {
+        ui.painter()
+            .rect_stroke(at, 9, Stroke::new(2.0, look.accent), StrokeKind::Inside);
+    }
+    field
 }
 
 /// Scrolls to something the keyboard reached.

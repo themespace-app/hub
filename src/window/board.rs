@@ -157,7 +157,7 @@ pub fn menu(response: &Response, title: &str, wears: &str, add: impl FnOnce(&mut
     });
 }
 
-fn popup(response: &Response, add: impl FnOnce(&mut Ui)) {
+pub(super) fn popup(response: &Response, add: impl FnOnce(&mut Ui)) {
     if response.secondary_clicked() {
         Popup::toggle_id(&response.ctx, Popup::default_response_id(response));
     }
@@ -181,15 +181,15 @@ fn narrow(ui: &mut Ui) {
 }
 
 /// A line in a menu: what's in front, what it says, and what's at its end.
-struct Row<'a> {
-    text: &'a str,
-    end: &'a str,
+pub(super) struct Row<'a> {
+    pub(super) text: &'a str,
+    pub(super) end: &'a str,
     /// Without it, it's gray.
-    can: bool,
+    pub(super) can: bool,
 }
 
 impl<'a> Row<'a> {
-    fn new(text: &'a str) -> Self {
+    pub(super) fn new(text: &'a str) -> Self {
         Self {
             text,
             end: "",
@@ -229,7 +229,7 @@ impl<'a> Row<'a> {
     }
 
     /// Closes the menu.
-    fn pick(self, ui: &mut Ui, look: &Look, sign: Sign) -> bool {
+    pub(super) fn pick(self, ui: &mut Ui, look: &Look, sign: Sign) -> bool {
         let front = |painter: &Painter, at, color| look::sign(painter, at, color, sign);
         let picked = self.show(ui, look, front).clicked();
         if picked {
@@ -571,8 +571,15 @@ impl Window {
             self.naming = Some((id.to_owned(), title));
             return None;
         }
+        if response.clicked() || response.secondary_clicked() {
+            self.quick = None;
+        }
         let mut act = self.keys(ui, &response, id);
         popup(&response, |ui| {
+            if self.quick.is_some() {
+                act = self.quick(ui, response.id, look);
+                return;
+            }
             narrow(ui);
             act = act.take().or(self.theme_rows(ui, id, look));
             ui.separator();
@@ -674,13 +681,15 @@ impl Window {
     }
 
     /// The part of a menu about the theme of a group or app.
-    fn theme_rows(&self, ui: &mut Ui, id: &str, look: &Look) -> Option<Act> {
+    fn theme_rows(&mut self, ui: &mut Ui, id: &str, look: &Look) -> Option<Act> {
         let mut act = self.pasteboard(ui, id);
         if act.is_some() {
             ui.close();
         }
-        if pick(ui, look, Sign::Theme, "Change theme…") {
-            act = Some(Act::SetFor(id.to_owned()));
+        // The menu stays, with themes in it.
+        let front = |painter: &Painter, at, color| look::sign(painter, at, color, Sign::Theme);
+        if Row::new("Change theme").show(ui, look, front).clicked() {
+            self.quick = Some(self.quick_list(id));
         }
         let copy = Row {
             end: "Ctrl C",
@@ -722,10 +731,14 @@ impl Window {
         look: &Look,
     ) -> Option<Act> {
         if response.clicked() || response.secondary_clicked() {
-            self.joining = None;
+            (self.joining, self.quick) = (None, None);
         }
         let mut act = self.keys(ui, response, id);
         popup(response, |ui| {
+            if self.quick.is_some() {
+                act = self.quick(ui, response.id, look);
+                return;
+            }
             narrow(ui);
             ScrollArea::vertical().show(ui, |ui| {
                 act = act.take().or(self.app_rows(ui, app, id, look));

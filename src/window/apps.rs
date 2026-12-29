@@ -192,12 +192,12 @@ impl Window {
             self.opened = (!open).then(|| id.clone());
         }
         if !narrow {
-            let change = "Change theme…";
-            let wide = look::key_width(ui, change);
+            let change = "Change theme";
+            let at = key_at(row, right, look::key_width(ui, change));
+            right = at.left() - 10.0;
             let name = format!("Change {}'s theme", app.name);
-            if button(ui, wide, change, &name, Key::Plain) {
-                act = Some(Act::SetFor(item));
-            }
+            let key = look::key(ui, at, change, &name, Key::Plain, on_plate);
+            act = self.quick_menu(&key, &item, look);
             let corner = pos2(right - 74.0, row.center().y - 20.0);
             let tile = Rect::from_min_size(corner, vec2(70.0, 40.0));
             look::worn(ui.painter(), tile, app.wears.as_ref(), look);
@@ -227,7 +227,10 @@ impl Window {
         for (text, kind, does, at, wide) in keys {
             let at = Rect::from_min_size(start + at, vec2(wide, 31.0));
             let name = format!("{text}: {}", app.name);
-            if look::key(ui, at, text, &name, kind, on_plate).clicked() {
+            let key = look::key(ui, at, text, &name, kind, on_plate);
+            if let Act::SetFor(item) = does {
+                act = act.or(self.quick_menu(&key, &item, look));
+            } else if key.clicked() {
                 act = Some(does);
             }
         }
@@ -248,7 +251,7 @@ impl Window {
         }
         if narrow {
             let item = self.item_of(&app.program);
-            choices.push(("Change theme…", Key::Plain, Act::SetFor(item)));
+            choices.push(("Change theme", Key::Plain, Act::SetFor(item)));
         }
         choices.push(("Show on Board", Key::Plain, Act::Show(id())));
         // Always there, so nothing moves when it's needed.

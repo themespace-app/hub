@@ -15,6 +15,7 @@ mod everything;
 mod history;
 mod looks;
 mod menu;
+mod quick;
 use crate::follow::tests::{computer, opens};
 use looks::group;
 
@@ -596,7 +597,8 @@ fn closing_the_hub_rejects_what_waits() {
     drag(&mut h, "Notes, on its own", to);
     keep_name(&mut h);
     click(&mut h, "Group: Notes and Paint");
-    click(&mut h, "Change theme…");
+    click(&mut h, "Change theme");
+    click(&mut h, "All themes");
     search(&mut h, "argonaut");
     click(&mut h, "Argonaut, for the mode it has");
     assert_eq!(desk.shows("Notes")[1], "argonaut");
@@ -735,8 +737,9 @@ fn an_app_added_changes_only_once_a_theme_is_accepted() {
     assert_eq!(desk.ghostty(), MINE);
 
     click(&mut h, "Change Ghostty's theme");
-    search(&mut h, "dracula");
-    click(&mut h, "Dracula, light and dark mode");
+    h.event(Event::Text("dracula".to_owned()));
+    h.run();
+    click(&mut h, "Dracula");
     assert!(says(&h, "Accept the change to Ghostty"));
     settled(&mut h);
     assert_eq!(desk.ghostty(), MINE);

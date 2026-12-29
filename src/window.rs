@@ -9,6 +9,7 @@ mod logo;
 mod look;
 mod looks;
 mod places;
+mod quick;
 mod theme_page;
 mod themes;
 mod waiting;
@@ -21,8 +22,8 @@ use std::{
 };
 
 use eframe::egui::{
-    self, Align2, Area, CentralPanel, Context, Frame, Key, Margin, Modifiers, Order, Panel, Pos2,
-    Rect, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2,
+    self, Align2, Area, CentralPanel, Context, Frame, Key, Margin, Modifiers, Order, Panel, Popup,
+    Pos2, Rect, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2,
 };
 use serde::{Deserialize, Serialize};
 use themespace::{
@@ -43,6 +44,7 @@ use keeper::Keeper;
 use look::Look;
 use looks::SavedLook;
 use places::{Items, Places};
+use quick::Quick;
 use themes::Library;
 use waiting::{Changes, Pairs};
 
@@ -255,6 +257,8 @@ pub struct Window {
     pair: Option<Pair>,
     /// The piece whose menu lists what to group it with.
     joining: Option<String>,
+    /// The list of themes in a menu, while it's open.
+    quick: Option<Quick>,
     /// The app History is only about.
     past_of: Option<String>,
     start: fn(&Path) -> io::Result<()>,
@@ -308,6 +312,7 @@ impl Window {
             copied: None,
             pair: None,
             joining: None,
+            quick: None,
             past_of: None,
             start: system::start,
         };
@@ -1144,6 +1149,8 @@ impl Window {
         // A name nobody typed in yet is no reason not to undo.
         let is_typing = self.naming.as_ref();
         let is_typing = is_typing.is_some_and(|(id, text)| *text != self.board.title(id));
+        self.quick.take_if(|_| !Popup::is_any_open(&ctx));
+        let is_typing = is_typing || self.quick.as_ref().is_some_and(Quick::is_typing);
         if !is_typing && self.naming_look.is_none() {
             let back = Modifiers::COMMAND | Modifiers::SHIFT;
             // The one with fewer keys would take both.

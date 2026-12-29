@@ -155,13 +155,29 @@ in the sidebar once it does something.
   `mocks/board-menu.html`, B):
   - **Open** starts the app. An app that shares its themes is started from where it last ran.
     The hub itself has no Open, nor do bat and tmux, which only run in a terminal.
-  - **Change theme…**, **Copy theme** and **Paste**. Ctrl+C and Ctrl+V do the same for the piece
+  - **Change theme** turns the menu into a short list of themes, right there beside the piece
+    (see below).
+  - **Copy theme** and **Paste**. Ctrl+C and Ctrl+V do the same for the piece
     the mouse is on, or the one with focus. What's pasted is a light and dark pair and waits to
     be accepted. The theme's code goes on the clipboard, for other apps.
   - **Group with** folds out the others, each with the theme it would give. In a group there's
     **Take out of its group** too.
   - **See history** is the History tab with only that app's changes.
 - A group's own menu has its theme, **Rename** and **Split up**.
+- **The quick list** changes a theme without leaving the Board or Apps. **Change theme** opens it
+  in both, for the group if the app is in one.
+  - A search field that's ready to type in, then every theme in rows: what it looks like in light
+    and dark, and its name. The search is the one in Themes, colors included.
+  - What the piece wears comes first, then what other apps wear, the person's own, and the rest.
+    The order stays put while the list is open. A check marks what it wears, or a sun or moon if
+    that's only for one mode.
+  - Clicking a row puts it on both modes, and a half of its picture only that mode, as in Themes.
+    The row's end says so while the mouse is on a half.
+    It waits to be accepted like any other change. The list stays open, so someone can try a few
+    and see each on the piece beside it. A click anywhere else closes it, and still does what it
+    was for, so Accept takes one click.
+  - The up and down arrows go through the list and Enter puts one on and closes it. Escape closes it.
+  - **All themes** at its foot opens Themes for the same piece, for cards, filters and previews.
 - The arrow keys move the piece or group with focus.
 - **A group's tab is its name.** Two apps that are combined get their own names as the name,
   ready to type over. Left alone, it follows the apps in it. A double click changes it.
@@ -200,7 +216,7 @@ in the sidebar once it does something.
 - **Preview** of a theme with one mode shows that mode, so the light and dark switch waits.
 
 Not built yet: making, editing and deleting themes in the hub (each app's panel
-does these), and the Board's shelf. **Change theme…** in a Board menu opens Themes for it.
+does these), and the Board's shelf.
 
 ### Looks, as built
 
