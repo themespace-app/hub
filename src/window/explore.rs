@@ -53,6 +53,8 @@ pub(super) fn place_in(collection: &str, theme: &Theme) -> Option<usize> {
     let is_in = match collection {
         "Classics" => return CLASSICS.iter().position(|classic| *classic == theme.name),
         "ThemeSpace" => theme.author == "ThemeSpace",
+        // A theme of its own, not one of that family.
+        "Material" if name == "material dark" => false,
         "Tinted Theming" => theme
             .description
             .ends_with("from the Tinted Theming collection."),
