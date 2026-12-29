@@ -68,11 +68,11 @@ impl Look {
         }
     }
 
-    /// Part of the way to another.
+    /// Its colors, part of the way to another's.
     pub fn toward(self, other: Self, much: f32) -> Self {
         let mix = |a: Color32, b: Color32| a.lerp_to_gamma(b, much);
         Self {
-            appearance: other.appearance,
+            appearance: self.appearance,
             board: mix(self.board, other.board),
             hole: mix(self.hole, other.hole),
             plate: mix(self.plate, other.plate),

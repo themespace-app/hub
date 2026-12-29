@@ -725,6 +725,23 @@ fn a_second_hub_says_why_it_cannot_change_themes() {
 }
 
 #[test]
+fn the_switch_goes_there_and_back() {
+    let mut desk = Desk::new(&[("Notes", "dracula")]);
+    let mut h = desk.open(1100.0);
+    let side = |h: &Harness<'_, Window>| h.state().looks.unwrap().1.appearance;
+    let toggled = |h: &Harness<'_, Window>| {
+        let node = h.get_by_label("Dark hub");
+        node.accesskit_node().toggled() == Some(egui::accesskit::Toggled::True)
+    };
+    let was = side(&h);
+    for turn in 1..=3 {
+        click(&mut h, "Dark hub");
+        assert_eq!(side(&h) == was, turn % 2 == 0, "{turn}");
+        assert_eq!(toggled(&h), side(&h) == Appearance::Dark, "{turn}");
+    }
+}
+
+#[test]
 fn an_app_added_changes_only_once_a_theme_is_accepted() {
     let desk = Desk::new(&[("Notes", "nord")]).with_ghostty();
     let mut h = desk.open(1100.0);
