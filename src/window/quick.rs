@@ -95,7 +95,9 @@ impl Window {
         let entered = key(ui, Key::Enter);
 
         let at = ui.allocate_exact_size(vec2(WIDE, 34.0), Sense::hover()).0;
-        let field = search_field(ui, at, "quick", &mut quick.query, look);
+        // The list can be over what it's for.
+        let hint = format!("Find a theme for {}", self.title(&quick.of));
+        let field = search_field(ui, at, "quick", &hint, &mut quick.query, look);
         if !field.has_focus() {
             field.request_focus();
         }
@@ -205,6 +207,7 @@ fn quick_row(
         Some(Appearance::Dark) => "Dark only",
         None => "",
     };
+    let mut on_half = false;
     match only(theme) {
         Some(mode) => look::one_mode(&painter, picture, theme, mode),
         None => {
@@ -219,7 +222,7 @@ fn quick_row(
                 half.widget_info(|| WidgetInfo::labeled(Role::Button, true, &name));
                 if half.hovered() {
                     // Here, a tooltip would be over the next theme.
-                    says = what;
+                    (says, on_half) = (what, true);
                     let edge = Stroke::new(2.0, look.accent);
                     painter.rect_stroke(area, 6, edge, StrokeKind::Outside);
                 }
@@ -231,6 +234,8 @@ fn quick_row(
     }
     let mut right = whole.right() - 10.0;
     match on {
+        // What a click would do, not what it wears.
+        _ if on_half => right += 18.0,
         [true, true] => check(&painter, end, look),
         [true, false] => look::sun(&painter, end, look.ink),
         [false, true] => look::moon(&painter, end, look.ink, look.plate),

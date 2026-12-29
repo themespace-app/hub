@@ -455,7 +455,14 @@ impl Window {
     }
 
     fn search(&self, ui: &mut Ui, at: Rect, library: &mut Library, look: &Look) {
-        let field = search_field(ui, at, "search", &mut library.query, look);
+        let field = search_field(
+            ui,
+            at,
+            "search",
+            "Search by name or color",
+            &mut library.query,
+            look,
+        );
         if field.changed() {
             library.searched();
         }
@@ -1024,6 +1031,7 @@ pub(super) fn search_field(
     ui: &mut Ui,
     at: Rect,
     id: &str,
+    hint: &str,
     query: &mut String,
     look: &Look,
 ) -> Response {
@@ -1032,7 +1040,7 @@ pub(super) fn search_field(
     ui.painter().rect_stroke(at, 9, edge, StrokeKind::Inside);
     let edit = TextEdit::singleline(query)
         .id(Id::unique(id))
-        .hint_text("Search by name or color")
+        .hint_text(hint)
         .frame(eframe::egui::Frame::NONE)
         .align(eframe::egui::Align2::LEFT_CENTER)
         .desired_width(at.width() - 24.0);

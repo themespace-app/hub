@@ -166,13 +166,13 @@ in the sidebar once it does something.
 - A group's own menu has its theme, **Rename** and **Split up**.
 - **The quick list** changes a theme without leaving the Board or Apps. **Change theme** opens it
   in both, for the group if the app is in one.
-  - A search field that's ready to type in, then every theme in rows: what it looks like in light
+  - A search field that says what it's for and is ready to type in, then every theme in rows: what it looks like in light
     and dark, and its name. The search is the one in Themes, colors included.
   - What the piece wears comes first, then what other apps wear, the person's own, and the rest.
     The order stays put while the list is open. A check marks what it wears, or a sun or moon if
     that's only for one mode.
   - Clicking a row puts it on both modes, and a half of its picture only that mode, as in Themes.
-    The row's end says so while the mouse is on a half.
+    The row's end says so, in place of the mark, while the mouse is on a half.
     It waits to be accepted like any other change. The list stays open, so someone can try a few
     and see each on the piece beside it. A click anywhere else closes it, and still does what it
     was for, so Accept takes one click.
