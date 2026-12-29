@@ -524,7 +524,7 @@ impl Window {
         self.say(
             match self.now.settings.added().len().saturating_sub(before) {
                 0 => "You have those already.".to_owned(),
-                count => format!("Added {}. Find them in Themes, under Yours.", themes(count)),
+                count => format!("Added {}. Find them in Themes, under Mine.", themes(count)),
             },
             false,
         );

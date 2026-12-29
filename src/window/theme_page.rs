@@ -8,6 +8,7 @@ use themespace_egui::color32;
 
 use super::{
     Act, Look, Window,
+    filters::{star, star_name},
     look::{self, Key, line, write, write_middle},
     themes::{Library, letter},
     waiting::{has, only},
@@ -161,6 +162,13 @@ impl Window {
                 *act = Some(Act::Copy(text, said));
             }
             x = area.right() + 4.0;
+        }
+        let is_starred = self.is_favorite(theme);
+        let area = Rect::from_min_size(pos2(x, y), vec2(32.0, 32.0));
+        let what = star_name(theme, is_starred);
+        let draw = |painter: &Painter, at, color| star(painter, at, is_starred, color);
+        if look::icon_button(ui, area, &what, look.ink, look.board, look, draw).clicked() {
+            *act = Some(Act::Star(theme.id.clone()));
         }
         y + 40.0
     }

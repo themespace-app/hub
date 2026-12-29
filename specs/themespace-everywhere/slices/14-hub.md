@@ -175,7 +175,7 @@ in the sidebar once it does something.
     to an app. They're kept by ID in `hub.json`. A row that loses its star stays until the tab is
     opened again.
   - **Collections** lists them, and a click or Enter opens one. The row over its themes goes back.
-    Classics are the widely known themes that the website's Explore opens on. The others are
+    Classics are widely known themes. The others are
     ThemeSpace's own, families like Gruvbox, and all of Tinted Theming, whose license is MIT.
   - At the tabs' end, a button chooses all, light or dark. Light leaves out what's only dark, and
     the other way around. It stays chosen for as long as the hub is open.
@@ -202,6 +202,29 @@ in the sidebar once it does something.
 - Where things are, and the hub's own theme and light or dark, are in
   `$XDG_CONFIG_HOME/themespace/hub.json`.
 - It doesn't say which apps are open, or which are light or dark now: the folder doesn't know.
+
+### The same tabs wherever themes are listed
+
+Every list of themes has the same tabs in the same order: **All**, **Favorites**, **Mine**,
+**In use**, **Collections**. After them comes light or dark, then the colors.
+
+- A tab is left out where it can't work, never because it's empty now. Favorites and Mine need
+  somewhere to keep them, and In use needs something that wears a theme.
+- When the open tab goes away, such as after signing out, All opens.
+
+| Where | Favorites | Mine | In use | Collections |
+| --- | --- | --- | --- | --- |
+| The hub: Themes, and the quick list | yes | yes | what the apps wear | yes |
+| The website's Explore | yes, in the account or this browser | yes, in the account or this browser | no: nothing there wears a theme | yes |
+| The panels in apps | yes, in the app's settings | yes, in the app's settings | the light and dark one in use | those its themes are in |
+
+- Named sets, such as Classics, ThemeSpace's own and what people publish, are collections.
+  Published themes are only there online.
+- What's worked out from a theme's colors is a filter, not a tab.
+
+In the hub, the Themes page and the quick list share the favorites and the choice of light or dark.
+On the page a collection is a card with four of its themes, and an open one has the way back beside
+its name. All starts with what's worn, then favorites and the person's own.
 
 ### Themes and waiting changes, as built
 

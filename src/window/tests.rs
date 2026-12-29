@@ -16,6 +16,7 @@ mod history;
 mod looks;
 mod menu;
 mod quick;
+mod shelf;
 use crate::follow::tests::{computer, opens};
 use looks::group;
 
@@ -684,7 +685,7 @@ fn the_library_finds_and_copies_themes() {
     assert!(says(&h, "Open Dracula") && says(&h, "Open Nord"));
     search(&mut h, "zzz");
     click(&mut h, "Show all themes");
-    click(&mut h, "Yours");
+    click(&mut h, "Mine");
     assert!(!says(&h, "Open "));
     click(&mut h, "In use");
     assert!(says(&h, "Open Dracula") && !says(&h, "Open Gruvbox"));

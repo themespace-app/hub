@@ -4,6 +4,7 @@ mod account;
 mod apps;
 mod board;
 mod explore;
+mod filters;
 mod history;
 mod keeper;
 mod logo;
@@ -265,8 +266,8 @@ pub struct Window {
     joining: Option<String>,
     /// The list of themes in a menu, while it's open.
     quick: Option<Quick>,
-    /// The side the short list was last left on.
-    quick_side: Option<Appearance>,
+    /// Whether lists of themes are for light, dark or all. It's one choice for the whole hub.
+    side: Option<Appearance>,
     /// The app History is only about.
     past_of: Option<String>,
     start: fn(&Path) -> io::Result<()>,
@@ -321,7 +322,7 @@ impl Window {
             pair: None,
             joining: None,
             quick: None,
-            quick_side: None,
+            side: None,
             past_of: None,
             start: system::start,
         };

@@ -2,14 +2,16 @@
 use std::collections::BTreeMap;
 
 use eframe::egui::{
-    Color32, CornerRadius, Id, Key as Press, Painter, Pos2, Rect, Response, Role, ScrollArea,
-    Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
+    Color32, CornerRadius, Id, Key as Press, Modifiers, Painter, Pos2, Rect, Response, Role,
+    ScrollArea, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, Vec2, WidgetInfo, pos2, vec2,
 };
-use themespace::{Appearance, Color, Tab, Theme, hub::Pair, theme_link};
+use themespace::{Appearance, Color, Tab as Listed, Theme, hub::Pair, theme_link};
 use themespace_egui::color32;
 
 use super::{
-    Act, Look, Window, logo,
+    Act, Look, Window,
+    filters::{Filters, Tab, star, star_name},
+    logo,
     look::{self, Key, line, write, write_middle},
     waiting::{has, only},
 };
@@ -23,29 +25,10 @@ const HEADING: f32 = 48.0;
 const WORN: usize = 8;
 const HOME: &str = "https://themespace.app";
 
-#[derive(Clone, Copy, Default, PartialEq)]
-enum Show {
-    #[default]
-    All,
-    InUse,
-    Yours,
-    Light,
-    Dark,
-}
-
-const SHOWS: [(Show, &str); 5] = [
-    (Show::All, "All"),
-    (Show::InUse, "In use"),
-    (Show::Yours, "Yours"),
-    (Show::Light, "Light"),
-    (Show::Dark, "Dark"),
-];
-
 /// How the page was left.
 #[derive(Default)]
 pub struct Library {
-    query: String,
-    show: Show,
+    pub filters: Filters,
     /// Whether clicking a theme sets it for a group.
     setting: bool,
     whose: Option<String>,
@@ -78,6 +61,7 @@ impl Library {
     /// Lets the cards move to where they belong.
     pub fn settled(&mut self) {
         self.order = None;
+        self.filters.choosing_side = false;
     }
 
     fn searched(&mut self) {
@@ -196,10 +180,12 @@ impl Window {
             order.sort_by_key(|id| *id == itself);
             library.whose = order.into_iter().next();
         }
+        library.filters.side = self.side;
         let act = match library.open.clone() {
             Some(theme) => self.theme_page(ui, &theme, &mut library, look),
             None => self.shelf(ui, &mut library, look),
         };
+        self.side = library.filters.side;
         self.library = library;
         act
     }
@@ -219,7 +205,7 @@ impl Window {
 
     /// Every theme there is, once: the hub's, the person's own, and any other that's worn.
     pub(super) fn every(&self) -> Vec<&Theme> {
-        let mut every = self.now.settings.search(Tab::All, "");
+        let mut every = self.now.settings.search(Listed::All, "");
         let worn = self.shown.apps.iter().chain(&self.board.apps);
         for theme in worn
             .flat_map(|app| &app.wears)
@@ -269,36 +255,32 @@ impl Window {
         order
     }
 
-    fn sections<'a>(&self, every: Vec<&'a Theme>, library: &Library) -> Vec<Section<'a>> {
+    fn sections(&self, library: &Library) -> Vec<Section<'_>> {
         let empty = Order::default();
         let order = library.order.as_ref().unwrap_or(&empty);
         let worn = |theme: &Theme| order.apps.get(&theme.id).copied().unwrap_or(0);
-        let mut left = every;
-        left.retain(|theme| match library.show {
-            Show::All => true,
-            Show::InUse => worn(theme) > 0,
-            Show::Yours => self.is_yours(theme),
-            Show::Light => has(theme, Appearance::Light),
-            Show::Dark => has(theme, Appearance::Dark),
-        });
-        if !library.query.trim().is_empty() {
-            let mut found: Vec<_> = left
-                .into_iter()
-                .filter_map(|theme| Some((fits(theme, &library.query)?, theme)))
-                .collect();
-            found.sort_by_key(|(how, _)| *how);
-            let themes: Vec<_> = found.into_iter().map(|(_, theme)| theme).collect();
+        let filters = &library.filters;
+        let mut left = self.filtered(filters, filters.tab, |theme| worn(theme) > 0);
+        if filters.is_typing() || filters.tab != Tab::All {
+            if filters.tab == Tab::InUse && !filters.is_typing() {
+                left.sort_by_key(|t| usize::MAX - worn(t));
+            }
             return vec![Section {
-                name: "Found",
-                count: themes.len(),
-                themes,
+                name: match filters.tab {
+                    Tab::Collections(Some(name)) => name,
+                    _ if filters.is_typing() => "Found",
+                    _ => filters.name(),
+                },
+                count: left.len(),
+                themes: left,
             }];
         }
         let mut sections = Vec::new();
         type Belongs<'b> = &'b dyn Fn(&Theme) -> bool;
-        let all: [(&'static str, Belongs); 5] = [
+        let all: [(&'static str, Belongs); 6] = [
             ("Worn now", &|t| worn(t) > 0),
-            ("Yours", &|t| self.is_yours(t)),
+            ("Favorites", &|t| filters.starred.contains(&t.id)),
+            ("Mine", &|t| self.is_yours(t)),
             ("Light and dark", &|t| only(t).is_none()),
             ("Light only", &|t| has(t, Appearance::Light)),
             ("Dark only", &|_| true),
@@ -309,7 +291,7 @@ impl Window {
             let count = themes.len();
             if name == "Worn now" {
                 themes.sort_by_key(|t| (!order.first.contains(&t.id), usize::MAX - worn(t)));
-                if !library.all_worn && library.show != Show::InUse {
+                if !library.all_worn {
                     themes.truncate(WORN);
                 }
             }
@@ -327,12 +309,13 @@ impl Window {
     fn shelf(&self, ui: &mut Ui, library: &mut Library, look: &Look) -> Option<Act> {
         if library.order.is_none() {
             library.order = Some(self.order(library));
+            library.filters.starred = self.now.favorites.clone();
         }
+        let was_choosing = library.filters.choosing_side;
         let page = ui.max_rect();
-        let header = self.header(ui, page, library, look);
+        let (header, side) = self.header(ui, page, library, look);
         let below = page.with_min_y(header);
         let mut act = None;
-        let every = self.every();
         let mut child = ui.new_child(UiBuilder::new().max_rect(below));
         let mut scroll = ScrollArea::vertical().id_salt("themes").auto_shrink(false);
         if std::mem::take(&mut library.to_top) {
@@ -343,26 +326,41 @@ impl Window {
             if library.setting {
                 self.whose(ui, library, look);
             }
-            let sections = self.sections(every, library);
-            if sections.iter().all(|section| section.themes.is_empty()) {
-                self.nothing(ui, library, look);
+            if library.filters.tab == Tab::Collections(None) {
+                self.collections(ui, library, look);
+                return;
             }
+            let sections = self.sections(library);
+            let is_empty = sections.iter().all(|section| section.themes.is_empty());
             for section in &sections {
-                if section.themes.is_empty() {
+                let inside = matches!(library.filters.tab, Tab::Collections(_));
+                // The way out of a collection is there even when nothing else is.
+                if section.themes.is_empty() && !inside {
                     continue;
                 }
                 let width = ui.available_width();
                 let row = ui
                     .allocate_exact_size(vec2(width, HEADING), Sense::hover())
                     .0;
-                let left = pos2(row.left() + SIDE, row.bottom() - 18.0);
+                let mut left = pos2(row.left() + SIDE, row.bottom() - 18.0);
+                if inside {
+                    let at = Rect::from_center_size(left + vec2(11.0, 0.0), Vec2::splat(30.0));
+                    let name = "All collections";
+                    let ink = look.ink;
+                    let back = look::icon_button(ui, at, name, ink, look.board, look, look::back);
+                    if back.clicked() {
+                        let favorites = &self.now.favorites;
+                        library.filters.open(Tab::Collections(None), favorites);
+                        library.searched();
+                    }
+                    left.x += 31.0;
+                }
                 let name = line(ui, section.name, 16.0, true, look.ink, 300.0);
                 let used = write(ui.painter(), left, name);
                 let count = section.count.to_string();
                 let count = line(ui, &count, 13.5, false, look.quiet, 80.0);
                 write(ui.painter(), left + vec2(used + 9.0, 1.0), count);
-                let worn = section.name == "Worn now" && library.show != Show::InUse;
-                if worn && section.count > WORN {
+                if section.name == "Worn now" && section.count > WORN {
                     let text = match library.all_worn {
                         true => "Show fewer".to_owned(),
                         false => format!("Show all {}", section.count),
@@ -375,13 +373,48 @@ impl Window {
                 let did = self.cards(ui, section.name, &section.themes, library, look);
                 act = act.take().or(did);
             }
+            if is_empty {
+                self.nothing(ui, library, look);
+            }
             ui.add_space(24.0 + self.changes.height);
         });
+        // Last, so it's over the themes and gets the clicks there.
+        if was_choosing && library.filters.choosing_side {
+            if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Press::Escape)) {
+                library.filters.choosing_side = false;
+            } else if library.filters.sides(ui, side, Sense::click(), look) {
+                library.searched();
+            }
+        }
         act
     }
 
-    /// The part that stays while the rest scrolls. Where it ends.
-    fn header(&self, ui: &mut Ui, page: Rect, library: &mut Library, look: &Look) -> f32 {
+    /// Every collection there is, to open one.
+    fn collections(&self, ui: &mut Ui, library: &mut Library, look: &Look) {
+        ui.add_space(8.0);
+        let all = self.filled(&library.filters);
+        if all.is_empty() {
+            self.nothing(ui, library, look);
+        }
+        let card = vec2(CARD.x, 156.0);
+        let mut opened = None;
+        grid(ui, all.len(), card, |ui, i, at| {
+            let (name, themes) = &all[i];
+            if collection_card(ui, at, name, themes, look) {
+                opened = Some(*name);
+            }
+        });
+        if let Some(name) = opened {
+            let tab = Tab::Collections(Some(name));
+            library.filters.open(tab, &self.now.favorites);
+            library.searched();
+        }
+        ui.add_space(24.0 + self.changes.height);
+    }
+
+    /// The part that stays while the rest scrolls. Where it ends, and where the button for
+    /// light or dark is.
+    fn header(&self, ui: &mut Ui, page: Rect, library: &mut Library, look: &Look) -> (f32, Rect) {
         let (left, right) = (page.left() + SIDE, page.right() - SIDE);
         let narrow = page.width() < 640.0;
         let mut y = page.top() + 14.0;
@@ -390,7 +423,7 @@ impl Window {
         let tools = look::key_width(ui, "Set for a group") + 18.0;
         let set = match narrow {
             true => Rect::from_min_size(pos2(right - tools, y), vec2(tools, 34.0)),
-            false => Rect::from_min_size(pos2(left, y + 46.0), vec2(tools, 34.0)),
+            false => Rect::from_min_size(pos2(right - tools, y + 46.0), vec2(tools, 34.0)),
         };
         let search = match narrow {
             true => Rect::from_min_max(pos2(left, y + 44.0), pos2(right, y + 78.0)),
@@ -419,39 +452,31 @@ impl Window {
         if narrow {
             y += 42.0;
         }
-        let names = SHOWS.map(|(_, name)| name);
-        let wide = names
-            .iter()
-            .map(|n| look::key_width(ui, n) - 2.0)
-            .sum::<f32>()
-            + 6.0;
-        let segment = match narrow {
-            true => Rect::from_min_max(pos2(left, y), pos2(right, y + 34.0)),
-            false => Rect::from_min_size(pos2(right - wide, y), vec2(wide, 34.0)),
-        };
-        let now = SHOWS.iter().position(|(show, _)| *show == library.show);
-        if let Some(i) = look::segment(ui, segment, &names, now.unwrap_or(0), look) {
-            library.show = SHOWS[i].0;
+        let mut size = Filters::size(ui, right - left);
+        if narrow {
+            size.x = right - left;
+        }
+        let tabs = Rect::from_min_size(pos2(left, y), size);
+        let favorites = &self.now.favorites;
+        let sense = Sense::click();
+        let (opened, side) = library.filters.tabs(ui, tabs, 0, favorites, sense, look);
+        y += size.y + 6.0;
+        let wide = if narrow { right - left } else { 330.0 };
+        let colors = Rect::from_min_size(pos2(left, y), vec2(wide, 30.0));
+        if library.filters.colors(ui, colors, sense, look) || opened {
             library.searched();
         }
         if library.setting {
             let at = match narrow {
                 true => {
-                    y += 40.0;
+                    y += 34.0;
                     Rect::from_min_max(pos2(left, y), pos2(right, y + 26.0))
                 }
-                false => Rect::from_min_max(
-                    pos2(set.right() + 14.0, y),
-                    pos2(segment.left() - 10.0, y + 34.0),
-                ),
+                false => Rect::from_min_max(pos2(colors.right() + 22.0, y), pos2(right, y + 30.0)),
             };
             self.status(ui, at, library, look);
         }
-        y + if narrow && library.setting {
-            32.0
-        } else {
-            44.0
-        }
+        (y + 32.0, side)
     }
 
     fn search(&self, ui: &mut Ui, at: Rect, library: &mut Library, look: &Look) {
@@ -460,13 +485,14 @@ impl Window {
             at,
             "search",
             "Search by name or color",
-            &mut library.query,
+            &mut library.filters.query,
             look,
         );
         if field.changed() {
+            library.filters.widen();
             library.searched();
         }
-        let find = ui.input_mut(|i| i.consume_key(eframe::egui::Modifiers::COMMAND, Press::F));
+        let find = ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Press::F));
         if find {
             field.request_focus();
         }
@@ -680,11 +706,7 @@ impl Window {
     fn nothing(&self, ui: &mut Ui, library: &mut Library, look: &Look) {
         let width = ui.available_width();
         let row = ui.allocate_exact_size(vec2(width, 170.0), Sense::hover()).0;
-        let text = match (library.query.trim(), library.show) {
-            ("", Show::InUse) => "No app is wearing a theme yet.".to_owned(),
-            ("", _) => "Themes you make or add in your apps appear here.".to_owned(),
-            (query, _) => format!("No theme matches \"{query}\". Try a color, like blue."),
-        };
+        let text = library.filters.nothing();
         let middle = row.center();
         let text = line(ui, &text, 14.5, false, look.ink, width - 40.0);
         write_middle(ui.painter(), middle - vec2(0.0, 24.0), text);
@@ -692,13 +714,12 @@ impl Window {
         let at = Rect::from_center_size(middle + vec2(0.0, 16.0), vec2(wide, 33.0));
         let name = "Show all themes";
         if look::key(ui, at, name, name, Key::Plain, look).clicked() {
-            library.query.clear();
-            library.show = Show::All;
+            library.filters = Filters::default();
             library.searched();
         }
     }
 
-    /// A grid of themes. Only the ones in sight are drawn.
+    /// A grid of themes.
     fn cards(
         &self,
         ui: &mut Ui,
@@ -708,25 +729,11 @@ impl Window {
         look: &Look,
     ) -> Option<Act> {
         let mut act = None;
-        let width = ui.available_width() - SIDE * 2.0;
-        let columns = (((width + GAP.x) / (CARD.x + GAP.x)) as usize).max(1);
-        let card = (width + GAP.x) / columns as f32 - GAP.x;
-        let rows = themes.len().div_ceil(columns);
-        let height = rows as f32 * (CARD.y + GAP.y) - GAP.y + 6.0;
-        let whole = vec2(ui.available_width(), height);
-        let area = ui.allocate_exact_size(whole, Sense::hover()).0;
-        // One more row each way, for the keyboard to reach.
-        let seen = ui.clip_rect().expand2(vec2(0.0, CARD.y + GAP.y));
         ui.push_id(section, |ui| {
-            for (i, theme) in themes.iter().enumerate() {
-                let (column, row) = ((i % columns) as f32, (i / columns) as f32);
-                let at = vec2(SIDE + column * (card + GAP.x), row * (CARD.y + GAP.y));
-                let at = Rect::from_min_size(area.min + at, vec2(card, CARD.y));
-                if at.intersects(seen) {
-                    let did = self.card(ui, at, theme, library, look);
-                    act = act.take().or(did);
-                }
-            }
+            grid(ui, themes.len(), CARD, |ui, i, at| {
+                let did = self.card(ui, at, themes[i], library, look);
+                act = act.take().or(did);
+            });
         });
         act
     }
@@ -853,7 +860,23 @@ impl Window {
             if response.has_focus() {
                 look::focus(&painter, reach.shrink(3.0), look);
             }
-            let room = names.width() - 8.0;
+            // Over the name, so it gets its own clicks.
+            let place = Rect::from_center_size(
+                pos2(names.right() - 14.0, names.center().y),
+                Vec2::splat(28.0),
+            );
+            let is_starred = self.is_favorite(theme);
+            let (what, ink) = match is_starred {
+                true => (star_name(theme, true), look.ink),
+                false => (star_name(theme, false), look.quiet),
+            };
+            let draw = |painter: &Painter, at, color| star(painter, at, is_starred, color);
+            let button = look::icon_button(ui, place, &what, ink, look.plate, look, draw);
+            reveal(ui, &button, at);
+            if button.clicked() {
+                act = Some(Act::Star(theme.id.clone()));
+            }
+            let room = names.width() - 38.0;
             let left = names.left() + 4.0;
             let text = line(ui, name, 14.5, true, look.ink, room);
             write(&painter, pos2(left, names.top() + 12.0), text);
@@ -1017,6 +1040,66 @@ impl Window {
             );
         }
     }
+}
+
+/// Cards of one size, as many beside each other as fit. Only the ones in sight are drawn.
+fn grid(ui: &mut Ui, count: usize, size: Vec2, mut card: impl FnMut(&mut Ui, usize, Rect)) {
+    let width = ui.available_width() - SIDE * 2.0;
+    let columns = (((width + GAP.x) / (size.x + GAP.x)) as usize).max(1);
+    let wide = (width + GAP.x) / columns as f32 - GAP.x;
+    let rows = count.div_ceil(columns);
+    let height = (rows as f32 * (size.y + GAP.y) - GAP.y + 6.0).max(0.0);
+    let whole = vec2(ui.available_width(), height);
+    let area = ui.allocate_exact_size(whole, Sense::hover()).0;
+    // One more row each way, for the keyboard to reach.
+    let seen = ui.clip_rect().expand2(vec2(0.0, size.y + GAP.y));
+    for i in 0..count {
+        let (column, row) = ((i % columns) as f32, (i / columns) as f32);
+        let at = vec2(SIDE + column * (wide + GAP.x), row * (size.y + GAP.y));
+        let at = Rect::from_min_size(area.min + at, vec2(wide, size.y));
+        if at.intersects(seen) {
+            card(ui, i, at);
+        }
+    }
+}
+
+/// A collection, with four of its themes. Whether it was clicked.
+fn collection_card(ui: &Ui, at: Rect, name: &str, themes: &[&Theme], look: &Look) -> bool {
+    let response = ui.interact(at, ui.scope_id().with(("collection", name)), Sense::click());
+    let count = match themes.len() {
+        1 => "1 theme".to_owned(),
+        count => format!("{count} themes"),
+    };
+    let label = format!("Open {name}, {count}");
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
+    reveal(ui, &response, at);
+    let painter = ui.painter();
+    let face = at.with_max_y(at.bottom() - 5.0);
+    painter.rect_filled(face.translate(vec2(0.0, 5.0)), 13, look.side);
+    painter.rect_filled(face, 13, look.plate);
+    if response.hovered() {
+        let edge = Stroke::new(1.5, look.line);
+        painter.rect_stroke(face, 13, edge, StrokeKind::Inside);
+    }
+    let size = vec2((face.width() - 14.0 - 6.0) / 2.0, 46.0);
+    for (i, theme) in themes.iter().take(4).enumerate() {
+        let step = (size + Vec2::splat(6.0)) * vec2((i % 2) as f32, (i / 2) as f32);
+        let picture = Rect::from_min_size(face.min + vec2(7.0, 7.0) + step, size);
+        match only(theme) {
+            Some(mode) => look::one_mode(painter, picture, theme, mode),
+            None => look::tile(painter, picture, theme, theme),
+        }
+    }
+    let left = face.left_bottom() + vec2(11.0, -21.0);
+    let count = line(ui, &count, 12.5, false, look.quiet, 90.0);
+    let end = face.right() - 11.0 - count.size().x;
+    write(painter, pos2(end, left.y), count);
+    let name = line(ui, name, 14.5, true, look.ink, end - left.x - 8.0);
+    write(painter, left, name);
+    if response.has_focus() {
+        look::focus(painter, face, look);
+    }
+    response.clicked()
 }
 
 pub fn half(pair: &Pair, appearance: Appearance) -> &Theme {
