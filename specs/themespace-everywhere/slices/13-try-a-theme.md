@@ -33,8 +33,11 @@ The account menu's "Import themes" and "Import" in "Add a theme" open the same p
 It has a tab for each way: Codes, Files and JSON; offline there's no Codes. Codes and JSON
 start with one field, and "Add another" gives one more. Only the tab in view is imported,
 and what's typed in the others stays. A code is written in capitals with its dash, which
-comes with the sixth letter, since shipped themes' codes have five and no dash. Files come
-in as soon as they're chosen or dropped.
+comes with the sixth letter, since shipped themes' codes have five and no dash. A field
+takes no more than eight letters. A list that's pasted, with a code or link on each line
+or a comma between, gets a field for each. Files come in as soon as they're chosen or
+dropped. The page has one size whatever is in it: the fields scroll, and "Add another"
+stays beside Cancel and Import.
 
 When some of several can't be opened, the list still shows the rest and says which are
 missing. If signing in may help, it offers that, and then opens everything again.
