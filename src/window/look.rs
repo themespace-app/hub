@@ -22,6 +22,9 @@ pub struct Look {
     pub plate: Color32,
     /// Under what stands on the board.
     pub side: Color32,
+    /// The sidebar, the same as an app's.
+    pub bar: Color32,
+    /// What a switch or a choice slides in.
     pub rail: Color32,
     pub ink: Color32,
     pub quiet: Color32,
@@ -56,6 +59,7 @@ impl Look {
             hole: sunk(0.38),
             plate: color32(plate),
             side: sunk(0.5),
+            bar: color32(c.surface),
             rail: sunk(0.3),
             ink: color32(c.foreground),
             quiet: color32(c.muted),
@@ -77,6 +81,7 @@ impl Look {
             hole: mix(self.hole, other.hole),
             plate: mix(self.plate, other.plate),
             side: mix(self.side, other.side),
+            bar: mix(self.bar, other.bar),
             rail: mix(self.rail, other.rail),
             ink: mix(self.ink, other.ink),
             quiet: mix(self.quiet, other.quiet),
@@ -785,6 +790,17 @@ mod tests {
             let colors = settings.colors(appearance);
             assert!(colors.background.contrast(colors.muted) >= 4.5);
             assert!(colors.accent_fill.contrast(colors.accent_foreground) >= 4.5);
+        }
+    }
+
+    #[test]
+    fn the_page_and_the_sidebar_are_the_themes_own_colors() {
+        let settings = Settings::default();
+        for appearance in [Appearance::Light, Appearance::Dark] {
+            let look = Look::new(&settings, appearance == Appearance::Dark);
+            let colors = settings.colors(appearance);
+            assert_eq!(look.board, color32(colors.background));
+            assert_eq!(look.bar, color32(colors.surface));
         }
     }
 }

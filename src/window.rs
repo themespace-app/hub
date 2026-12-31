@@ -946,7 +946,7 @@ impl Window {
             }
             let (icon, behind) = (
                 at.center() - vec2(0.0, 9.0),
-                if now == page { look.plate } else { look.rail },
+                if now == page { look.plate } else { look.bar },
             );
             let color = if now == page { look.ink } else { look.quiet };
             match page {
@@ -1236,7 +1236,7 @@ impl Window {
             .exact_size(84.0)
             .frame(
                 Frame::new()
-                    .fill(look.rail)
+                    .fill(look.bar)
                     .inner_margin(Margin::symmetric(8, 12)),
             )
             .show(ui, |ui| self.sidebar(ui, &look));

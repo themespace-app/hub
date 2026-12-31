@@ -123,6 +123,8 @@ Settings are built.
   just that mode.
 - **The hub is an app on its own Board**, so it can wear a theme or join a group. It can't be
   taken off. Until it's given a theme it wears ThemeSpace's own neutral grays and violet.
+- **The hub shows a theme as apps do**: the page is the theme's background and the sidebar its
+  surface, so the hub looks the same as the apps beside it.
 - **The sidebar ends with a light and dark switch, Settings, then the account.** The account is
   a round picture that opens its own page, not a menu. The switch is for the hub only, since
   each app chooses for itself. The hub starts out following the computer, and Settings can
