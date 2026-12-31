@@ -24,12 +24,15 @@ see the app wear them, without an account, a network or saving anything. Agreed 
 |---|---|
 | One theme as JSON, pasted or as a file | The app wears it at once, with the bar |
 | A code or a link | Its card shows first, with **Try it** and **Add** |
-| Several themes in one file | They're added, as before |
+| Several themes: many files, several codes or links with a space between, or a file with a list | A list shows first, all ticked. **Add** adds those that still are |
 
 A code or link shows its card because it doesn't say what it holds, and others can
 make one. That's also why an app link (slice 14) will. **Add** adds and uses the theme,
 as importing one did before. Signing in for a private code comes back to its card.
-"Import themes" in the account menu only ever adds.
+The account menu's "Import themes" and "Import" in "Add a theme" open the same page.
+
+When some of several can't be opened, the list still shows the rest and says which are
+missing. If signing in may help, it offers that, and then opens everything again.
 
 ## Copying from a website
 

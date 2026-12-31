@@ -78,9 +78,10 @@ offline, so offline or with sign-in turned off the button is still there with ju
 these. Export writes the themes made or added in this app to one file in the
 catalogue format `themespace catalog` writes (`{"themes": [{"code", "theme"}]}`, plus
 `"private"` for a private one), so a developer can also ship it as a catalogue.
-Without the `files` feature it's copied as JSON instead. Import takes that file, a
-list of themes, or one theme, through the menu or anywhere Import takes a file or
-JSON. It adds them without changing which theme is in use; one with the ID of a theme
+Without the `files` feature it's copied as JSON instead. "Import themes" opens the same
+page as **Import** in "Add a theme" (2026-12-31), not a file window. That page takes that
+file, a list of themes or one theme (see 13). Adding several doesn't change which theme is
+in use; one with the ID of a theme
 already here replaces it if it's the same theme by name and author, and gets an ID of
 its own otherwise, as adding one theme does. Nothing goes to the account: uploading is
 still one theme at a time, through the browser.
