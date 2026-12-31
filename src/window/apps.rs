@@ -96,8 +96,8 @@ impl Window {
                 act = act.take().or(self.on_board(ui, &app, look));
             }
             ui.add_space(6.0);
-            let how = "An app with ThemeSpace built in appears here once you turn on Share themes \
-                       under ThemeSpace Hub, in that app's own settings.";
+            let how = "An app with ThemeSpace built in appears here by itself, once you've opened it. \
+                       If one doesn't, turn on ThemeSpace Hub in its own settings.";
             let how = wrapped(
                 ui,
                 how,
@@ -293,7 +293,7 @@ impl Window {
         let Some(known) = known(&app.program).filter(|_| app.by_hub) else {
             return vec![
                 "ThemeSpace is built in, so the hub changes no files.".to_owned(),
-                "Turn off Share themes in its settings to take it off.".to_owned(),
+                "Turn off ThemeSpace Hub in its settings to take it off.".to_owned(),
             ];
         };
         let file = short(&self.system, known);

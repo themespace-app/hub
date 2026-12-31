@@ -17,6 +17,7 @@ mod themes;
 mod waiting;
 
 use std::{
+    fs::{self, File, TryLockError},
     io,
     path::{Path, PathBuf},
     thread,
@@ -25,7 +26,8 @@ use std::{
 
 use eframe::egui::{
     self, Align2, Area, CentralPanel, Context, Frame, Key, Margin, Modifiers, Order, Panel, Popup,
-    Pos2, Rect, Response, Role, Sense, Ui, WidgetInfo, pos2, vec2,
+    Pos2, Rect, Response, Role, Sense, Ui, UserAttentionType, ViewportCommand, WidgetInfo, pos2,
+    vec2,
 };
 use serde::{Deserialize, Serialize};
 use themespace::{
@@ -66,8 +68,13 @@ pub fn open(system: System, server: &str) -> Result<(), Error> {
             "The hub is a window, and there's no desktop here to show it.".to_owned(),
         ));
     }
+    let hub = Hub::new(&folder, "Hub");
+    hub.is_here();
+    let Some(only) = Only::here(&folder) else {
+        return Ok(());
+    };
     pick::leave_address(&system)?;
-    let window = Window::new(Hub::new(&folder, "Hub"), system, server)?;
+    let window = Window::new(hub, system, server)?;
     let mut watcher = window.hub.clone();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
@@ -85,6 +92,14 @@ pub fn open(system: System, server: &str) -> Result<(), Error> {
                 if watcher.glance() {
                     ctx.request_repaint();
                 }
+                if only.is_asked_for() {
+                    ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
+                    ctx.send_viewport_cmd(ViewportCommand::Focus);
+                    // Where an app can't put itself in front, its icon stands out instead.
+                    let attention = UserAttentionType::Informational;
+                    ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(attention));
+                    ctx.request_repaint();
+                }
                 thread::sleep(LOOK);
             }
         });
@@ -92,6 +107,43 @@ pub fn open(system: System, server: &str) -> Result<(), Error> {
     };
     eframe::run_native("themespace-hub", options, Box::new(start))
         .map_err(|error| Error(format!("Couldn't open a window: {error}")))
+}
+
+/// The only window of the hub, for as long as this is kept. "Open hub" in an app starts the
+/// hub again each time, and that brings this one forward.
+struct Only {
+    asked: PathBuf,
+    /// The system lets go of it however this program ends. `None` where it can't be had, and
+    /// then there can be more than one.
+    _lock: Option<File>,
+}
+
+impl Only {
+    /// `None` when there's one already, which now comes forward.
+    fn here(folder: &Path) -> Option<Self> {
+        let asked = folder.join("show");
+        let file = File::options()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(folder.join("window.lock"));
+        let lock = match file.map(|file| (file.try_lock(), file)) {
+            Ok((Ok(()), file)) => Some(file),
+            Ok((Err(TryLockError::WouldBlock), _)) => {
+                let _ = fs::write(&asked, "");
+                return None;
+            }
+            _ => None,
+        };
+        // Someone asked just as the last one closed.
+        let _ = fs::remove_file(&asked);
+        Some(Self { asked, _lock: lock })
+    }
+
+    /// Whether someone opened the hub again, once for each time.
+    fn is_asked_for(&self) -> bool {
+        fs::remove_file(&self.asked).is_ok()
+    }
 }
 
 fn fonts(ctx: &Context) {

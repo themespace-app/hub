@@ -1520,3 +1520,17 @@ fn themes_pictures(
     save(h, "themes-light");
     click(h, "Dark hub");
 }
+
+#[test]
+fn opening_the_hub_again_asks_for_the_window_that_is_there() {
+    let folder = tempfile::tempdir().unwrap();
+    let first = Only::here(folder.path()).unwrap();
+    assert!(!first.is_asked_for());
+    assert!(Only::here(folder.path()).is_none());
+    assert!(first.is_asked_for());
+    assert!(!first.is_asked_for(), "once for each time");
+    // It was asked for, and closed before it noticed.
+    assert!(Only::here(folder.path()).is_none());
+    drop(first);
+    assert!(!Only::here(folder.path()).unwrap().is_asked_for());
+}

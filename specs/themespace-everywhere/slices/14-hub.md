@@ -50,9 +50,18 @@ card first (slice 13), since any website can open a `themespace://` link.
 
 ## Sharing, step 1
 
-In the panel, **ThemeSpace Hub** opens a switch, **Share themes**, then lists the other apps that
-share and their groups. It's off until someone turns it on, and until then the folder isn't
-made or read. A developer leaves it out with `hub = None`.
+In the panel, **ThemeSpace Hub** is one row: how things stand, **Open hub**, and a switch. It's
+on from the start, and works without the hub: themes made in one app are in the others. The
+switch turns it off for that app, which then stays off. A developer leaves it all out with
+`hub = None`, or `hub: false` in a web app, and then the folder isn't made or read.
+
+- An app that can't use the folder the first time says nothing, and tries again the next time
+  it opens. Nobody asked for it yet.
+- **Open hub** opens the hub, or brings its window forward. Without one here it's **Get hub**, a
+  page on the website. The hub leaves the path of its program in the folder (`hub-program`)
+  when it opens, and an app looks on the `PATH` when there's none.
+- Apps are grouped in the hub only. An app in a group says so, and turning it off leaves the group.
+- A theme that was changed in two apps asks which to keep, in rows under this one.
 
 - The folder is `$XDG_DATA_HOME/themespace`, for the person only. `hub.json` in it holds the
   apps and what each wears, the themes, and the groups. It's replaced whole, under a lock, and
@@ -583,8 +592,25 @@ without one, and contacts ThemeSpace only while someone is signed in, or signing
 2. The Companion: Try in, and Save to hub
 3. The apps under "Apps we don't make" (built, with Add apps)
 4. The account (built)
-5. Tauri and Electron
+5. Tauri and Electron (built, on Linux)
 6. Windows and macOS
+
+### Tauri and Electron
+
+A page can't reach the folder, so the program around it does, with the same Rust code as the
+GPUI and egui panels (`hub::Link` in the `themespace` crate). There's no second copy of the rules.
+
+- The page sends one line of JSON and gets one back: `look` (did anything change?), `hear` (here
+  are my settings, give me what they should be), `turn`, `settle` and `open`. It asks `look` twice
+  a second, and sends its settings only when they or the folder changed.
+- **Tauri**: the plugin `tauri-plugin-themespace`, and `themespace:default` in the app's
+  capabilities. **Electron**: `connect()` from `@themespace/electron` in the main process. It adds
+  its own preload script, and answers only an app's top page.
+- The panel finds either by itself. A page in a normal browser finds neither, and has no row.
+- Someone can change a theme while an answer is on its way. What they changed since is put over
+  the answer, part by part, so neither is lost.
+- An app that hasn't been packaged is known by its folder in Electron, since they all run the same
+  program then.
 
 ## To find out first
 

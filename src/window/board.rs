@@ -892,22 +892,22 @@ impl Window {
         let how: &[&str] = match room > 340.0 {
             true if !self.found.is_empty() => &[
                 "Click Add apps, at the top, for the ones on this computer.",
-                "Apps made with ThemeSpace appear once you turn on",
-                "Share themes in their settings.",
+                "Apps made with ThemeSpace appear by themselves",
+                "once you've opened them.",
             ],
             true => &[
-                "In an app's own settings, open ThemeSpace Hub",
-                "and turn on Share themes. It then appears here.",
+                "Open an app made with ThemeSpace. If it doesn't",
+                "appear, turn on ThemeSpace Hub in its settings.",
             ],
             false if !self.found.is_empty() => &[
                 "Click Add apps, at the top. Apps made",
-                "with ThemeSpace appear once you turn",
-                "on Share themes in their settings.",
+                "with ThemeSpace appear by themselves",
+                "once you've opened them.",
             ],
             false => &[
-                "In an app's own settings, open",
-                "ThemeSpace Hub and turn on Share",
-                "themes. The app then appears here.",
+                "Open an app made with ThemeSpace. If",
+                "it doesn't appear, turn on ThemeSpace",
+                "Hub in its settings.",
             ],
         };
         let title = line(ui, "No other apps yet", 26.0, true, look.ink, room);
