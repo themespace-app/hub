@@ -400,7 +400,8 @@ impl Window {
             return false;
         };
         let before = std::mem::replace(&mut self.board, board);
-        self.keeper.keep_up(&before, &self.board);
+        let tries = self.tries();
+        self.keeper.keep_up(&before, &self.board, &tries);
         self.find_apps();
         true
     }
@@ -770,6 +771,9 @@ impl Window {
                     self.preview = None;
                 }
                 let news = Change::Wear(Pairs::from([(item.clone(), (*pair).clone())]));
+                // The apps wear what waits, and it's this in its place.
+                let picked = self.changes.picks.remove(&item);
+                let waited = self.changes.pairs.remove(&item);
                 let done = self.change(&news);
                 // Its group may have it on already, and then nobody told it.
                 if self.keeper.panels.contains_key(&*app) {
@@ -777,10 +781,13 @@ impl Window {
                 }
                 self.keeper.panels.remove(&*app);
                 if !done {
+                    self.changes
+                        .picks
+                        .extend(picked.map(|it| (item.clone(), it)));
+                    self.changes.pairs.extend(waited.map(|it| (item, it)));
                     return;
                 }
-                let is_pick = self.changes.picks.remove(&item).is_some();
-                let waited = self.changes.pairs.remove(&item).filter(|_| !is_pick);
+                let waited = waited.filter(|_| picked.is_none());
                 let app = name(&self.board, &app);
                 said = Some(self.picked_said(&item, &pair, &app, waited.is_some()));
                 if let Some(waited) = waited {

@@ -140,8 +140,22 @@ impl Window {
     fn later(&self, id: &str) -> Vec<String> {
         let within = |app: &&BoardApp| app.program == id || app.group.as_deref() == Some(id);
         let apps = self.board.apps.iter().filter(within);
-        let apps = apps.filter(|app| app.by_hub);
+        let apps = apps.filter(|app| app.by_hub && !self.keeper.can_try(app));
         apps.map(|app| app.name.clone()).collect()
+    }
+
+    /// The apps without ThemeSpace inside that show what waits for them. One picked in an
+    /// app is only a question until someone says it's for the others.
+    pub(super) fn tries(&self) -> BTreeMap<String, Pair> {
+        let changes = &self.changes;
+        let apps = self.board.apps.iter().filter(|app| app.by_hub);
+        apps.filter_map(|app| {
+            let id = app.group.as_ref().unwrap_or(&app.program);
+            let pair = changes.pairs.get(id)?;
+            let tries = !changes.picks.contains_key(id) && self.keeper.can_try(app);
+            tries.then(|| (app.program.clone(), pair.clone()))
+        })
+        .collect()
     }
 
     /// What the hub wears: its own, what waits for it, or the theme it previews.
@@ -195,6 +209,8 @@ impl Window {
             };
             self.say(error.to_string(), false);
         }
+        let tries = self.tries();
+        self.keeper.keep_up(&self.board, &self.board, &tries);
         self.shown = self.board.clone();
         for (id, pair) in &self.changes.pairs {
             for group in self.shown.groups.iter_mut().filter(|g| g.id == *id) {

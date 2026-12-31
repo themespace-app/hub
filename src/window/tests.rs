@@ -819,6 +819,88 @@ fn an_added_app_follows_its_group_and_gets_its_own_theme_back() {
 }
 
 #[test]
+fn a_waiting_theme_shows_on_the_whole_group_and_goes_back_unless_its_accepted() {
+    let mut desk = Desk::new(&[("Notes", "nord")]).with_ghostty();
+    let mut h = desk.open(1100.0);
+    click(&mut h, "Apps");
+    click(&mut h, "Add Ghostty");
+    click(&mut h, "Board");
+    let to = over(&h, "Ghostty, on its own");
+    drag(&mut h, "Notes, on its own", to);
+    keep_name(&mut h);
+    settled(&mut h);
+    let nord = desk.ghostty_colors();
+    let id = h.state().board.groups[0].id.clone();
+    let try_on = |h: &mut Harness<'static, Window>, theme: &str| {
+        let theme = Theme::all().iter().find(|t| t.id == theme).unwrap();
+        let (id, theme, mode) = (id.clone(), Box::new(theme.clone()), None);
+        let ctx = h.ctx.clone();
+        h.state_mut().act(&ctx, Act::PutOn { id, theme, mode });
+        settled(h);
+    };
+
+    try_on(&mut h, "dracula");
+    let dracula = desk.ghostty_colors();
+    assert_ne!(dracula, nord);
+    assert_eq!(desk.shows("Notes"), ["dracula", "dracula"]);
+    assert_eq!(wears(&h, "Ghostty").unwrap(), ["nord", "nord"], "not saved");
+    assert!(says(&h, "Accept both") && !says(&h, "once you accept"));
+    click(&mut h, "Reject both changes to Ghostty and Notes");
+    settled(&mut h);
+    assert_eq!(desk.ghostty_colors(), nord);
+
+    try_on(&mut h, "dracula");
+    undo(&mut h);
+    settled(&mut h);
+    assert_eq!(desk.ghostty_colors(), nord);
+
+    // Closing the hub is a no.
+    try_on(&mut h, "dracula");
+    drop(h);
+    assert_eq!(desk.ghostty_colors(), nord);
+
+    let mut h = desk.open(1100.0);
+    settled(&mut h);
+    try_on(&mut h, "dracula");
+    click(&mut h, "Accept both changes to Ghostty and Notes");
+    settled(&mut h);
+    assert_eq!(desk.ghostty_colors(), dracula);
+    drop(h);
+    assert_eq!(desk.ghostty_colors(), dracula);
+    assert_eq!(desk.wears("Notes"), "dracula");
+}
+
+/// After a crash, the app still wears what only waited.
+#[test]
+fn what_a_crash_left_on_an_app_is_put_right_when_the_hub_opens() {
+    let desk = Desk::new(&[]).with_ghostty();
+    let mut h = desk.open(1100.0);
+    let ctx = h.ctx.clone();
+    h.state_mut().act(&ctx, Act::Add("ghostty"));
+    let id = || "ghostty".to_owned();
+    let put_on = |theme: &str| Act::PutOn {
+        id: id(),
+        theme: Box::new(Theme::all().iter().find(|t| t.id == theme).unwrap().clone()),
+        mode: None,
+    };
+    h.state_mut().act(&ctx, put_on("nord"));
+    h.state_mut().act(&ctx, Act::Accept(vec![id()], None));
+    settled(&mut h);
+    let nord = desk.ghostty_colors();
+    h.state_mut().act(&ctx, put_on("dracula"));
+    settled(&mut h);
+    assert_ne!(desk.ghostty_colors(), nord);
+    let board = h.state().board.clone();
+    h.state_mut().keeper.forget_saved();
+    drop(h);
+    assert_ne!(desk.ghostty_colors(), nord, "it crashed");
+    let mut h = desk.open(1100.0);
+    settled(&mut h);
+    assert_eq!(h.state().board, board);
+    assert_eq!(desk.ghostty_colors(), nord);
+}
+
+#[test]
 fn one_that_cannot_be_changed_says_why_and_can_be_tried_again() {
     let desk = Desk::new(&[("Notes", "nord")]);
     let system = desk.computer(&["code"]);
@@ -991,6 +1073,7 @@ fn a_pick_waits_for_a_change_that_waits_already_and_goes_when_it_s_taken_back() 
     };
     let ctx = h.ctx.clone();
     h.state_mut().act(&ctx, put_on);
+    settled(&mut h);
     pick(&mut h, &settings, "Deep");
     assert!(!says(&h, "picked"));
     h.state_mut().act(&ctx, Act::Reject(vec![id], None));
@@ -1002,6 +1085,8 @@ fn a_pick_waits_for_a_change_that_waits_already_and_goes_when_it_s_taken_back() 
     pick(&mut h, &settings, "ThemeSpace Dark");
     assert!(!says(&h, "picked") && h.state().changes.pairs.is_empty());
     assert_eq!(wears(&h, "VS Code").unwrap(), ["nord", "nord"]);
+    settled(&mut h);
+    assert_eq!(in_panel(&settings).1["dark"]["id"], "nord");
 }
 
 #[test]
@@ -1072,6 +1157,9 @@ fn a_theme_picked_in_the_panel_is_for_the_whole_group_and_nobody_is_asked() {
     };
     let ctx = h.ctx.clone();
     h.state_mut().act(&ctx, put_on);
+    settled(&mut h);
+    // The panel shows it already.
+    assert_eq!(in_panel(&settings).1["light"]["id"], "gruvbox");
 
     pick_in_panel(&settings, "dracula");
     looks(&mut h);
@@ -1084,8 +1172,17 @@ fn a_theme_picked_in_the_panel_is_for_the_whole_group_and_nobody_is_asked() {
     undo(&mut h);
     settled(&mut h);
     assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "nord"]);
-    assert_eq!(in_panel(&settings).1["dark"]["id"], "nord");
+    // It waits again, and shows again.
     assert_eq!(h.state().changes.pairs.len(), 1);
+    assert_eq!(in_panel(&settings).1["dark"]["id"], "gruvbox");
+    let id = h.state().board.groups[0].id.clone();
+    h.state_mut().act(&ctx, Act::Reject(vec![id], None));
+    settled(&mut h);
+    let panel = in_panel(&settings).1;
+    assert_eq!(
+        [&panel["light"]["id"], &panel["dark"]["id"]],
+        ["nord", "nord"]
+    );
 }
 
 /// What an app's own ThemeSpace plugin runs, while the hub's window is open or not.
@@ -1124,11 +1221,15 @@ fn a_theme_picked_in_an_apps_plugin_is_for_the_whole_group_and_can_be_undone() {
     let gruvbox = Theme::all().iter().find(|t| t.id == "gruvbox").unwrap();
     let theme = Box::new(gruvbox.clone());
     let mode = None;
+    let ids = vec![id.clone()];
     h.state_mut().act(&ctx, Act::PutOn { id, theme, mode });
+    settled(&mut h);
+    let waits = desk.ghostty_colors();
+    assert_ne!(waits, nord);
 
     pick_in_plugin(&desk, "neovim", "dracula", Some("dark")).unwrap();
     // It's on the other app before the hub hears of it.
-    assert_ne!(desk.ghostty_colors(), nord);
+    assert!(![&nord, &waits].contains(&&desk.ghostty_colors()));
     looks(&mut h);
     for app in ["Notes", "Neovim", "Ghostty"] {
         assert_eq!(wears(&h, app).unwrap(), ["nord", "dracula"], "{app}");
@@ -1137,8 +1238,12 @@ fn a_theme_picked_in_an_apps_plugin_is_for_the_whole_group_and_can_be_undone() {
     undo(&mut h);
     settled(&mut h);
     assert_eq!(wears(&h, "Notes").unwrap(), ["nord", "nord"]);
-    assert_eq!(desk.ghostty_colors(), nord);
+    // It waits again, and shows again.
     assert_eq!(h.state().changes.pairs.len(), 1);
+    assert_eq!(desk.ghostty_colors(), waits);
+    h.state_mut().act(&ctx, Act::Reject(ids, None));
+    settled(&mut h);
+    assert_eq!(desk.ghostty_colors(), nord);
 
     // What can't be done changes nothing.
     for (app, theme) in [("neovim", "no-such-theme"), ("kitty", "dracula")] {

@@ -16,11 +16,11 @@ use std::{
 use eframe::egui::Context;
 use themespace::{
     Error,
-    hub::{Board, Pair},
+    hub::{Board, BoardApp, Pair},
 };
 
 use crate::{
-    apps::{APPS, App, panel},
+    apps::{APPS, App, Shows, panel},
     follow::{self, SETTLING, follow, is_behind, is_kept, is_settling, picked_in},
     picks::Pick,
     system::System,
@@ -52,6 +52,8 @@ pub struct Keeper {
     done: Receiver<Done>,
     /// What each was last asked to wear.
     asked: BTreeMap<&'static str, Want>,
+    /// What's saved for those that wear something that waits.
+    saved: BTreeMap<&'static str, Want>,
     /// Those that aren't there yet.
     busy: BTreeSet<&'static str>,
     /// Why one couldn't be changed.
@@ -60,6 +62,9 @@ pub struct Keeper {
     /// looked at.
     behind: BTreeSet<&'static str>,
     looked: Option<Instant>,
+    /// What's saved for those that wore something that waited when someone picked another
+    /// in them, which is asked about before they go back.
+    asks: BTreeMap<&'static str, Want>,
     /// What someone picked inside one that wears a theme of the hub's.
     pub picks: BTreeMap<&'static str, Pick>,
     /// Whether to look for those.
@@ -69,6 +74,8 @@ pub struct Keeper {
     watches: bool,
     /// What someone picked in ThemeSpace's panel inside one.
     pub panels: BTreeMap<&'static str, Pair>,
+    /// Those whose panel shows a half that only waited, so it has to be told.
+    mended: BTreeSet<&'static str>,
     /// The other apps in the group of each, and those its panel names.
     others: BTreeMap<&'static str, Vec<String>>,
     told: BTreeMap<&'static str, Vec<String>>,
@@ -91,6 +98,8 @@ impl Keeper {
             say,
             done,
             asked: BTreeMap::new(),
+            saved: BTreeMap::new(),
+            asks: BTreeMap::new(),
             busy: BTreeSet::new(),
             problems: BTreeMap::new(),
             behind: BTreeSet::new(),
@@ -100,6 +109,7 @@ impl Keeper {
             files: Arc::default(),
             watches: false,
             panels: BTreeMap::new(),
+            mended: BTreeSet::new(),
             others: BTreeMap::new(),
             told: BTreeMap::new(),
         }
@@ -112,11 +122,21 @@ impl Keeper {
                 self.want(app.id, None);
             }
         }
-        self.keep_up(&Board::default(), board);
+        self.keep_up(&Board::default(), board, &BTreeMap::new());
     }
 
-    /// Makes the apps wear what the board says, if that's news.
-    pub fn keep_up(&mut self, before: &Board, board: &Board) {
+    /// Whether an app can wear what waits, and be taken back. One that has its own theme, or
+    /// that nobody would see it in until later, waits too.
+    pub fn can_try(&self, app: &BoardApp) -> bool {
+        known(&app.program).is_some_and(|known| {
+            app.wears.is_some()
+                && known.live.change == Shows::AtOnce
+                && is_kept(&self.system, known)
+        })
+    }
+
+    /// Makes the apps wear what the board says, or what waits for them, if that's news.
+    pub fn keep_up(&mut self, before: &Board, board: &Board, tries: &BTreeMap<String, Pair>) {
         self.look_inside.store(true, Relaxed);
         for app in board.apps.iter().filter(|app| app.by_hub) {
             if let Some(known) = known(&app.program).filter(|known| known.picks) {
@@ -125,10 +145,26 @@ impl Keeper {
                 let others = others.map(|other| other.name.clone()).collect();
                 self.others.insert(known.id, others);
             }
-            self.want(&app.program, app.wears.clone());
+            let Some(known) = known(&app.program) else {
+                continue;
+            };
+            if self.saved.remove(known.id).is_some() && self.picks.contains_key(known.id) {
+                self.asks.insert(known.id, app.wears.clone());
+            }
+            if let Some(pair) = tries.get(&app.program) {
+                self.saved.insert(known.id, app.wears.clone());
+                self.want(known.id, Some(pair.clone()));
+                self.asks.remove(known.id);
+            } else if !self.picks.contains_key(known.id)
+                || self.asks.get(known.id) != Some(&app.wears)
+            {
+                self.asks.remove(known.id);
+                self.want(known.id, app.wears.clone());
+            }
         }
         for app in before.apps.iter().filter(|app| app.by_hub) {
             if board.app(&app.program).is_none() {
+                self.saved.remove(&*app.program);
                 self.want(&app.program, None);
             }
         }
@@ -234,8 +270,20 @@ impl Keeper {
             let _ = panel::tell(&self.system, app, &others);
             self.told.insert(app.id, others);
         }
-        if let Some(pair) = follow::picked_in_panel(&self.system, app) {
+        if let Some(mut pair) = follow::picked_in_panel(&self.system, app) {
             self.picks.remove(app.id);
+            // The half nobody picked only waited.
+            if let (Some(Some(saved)), Some(Some(tried))) =
+                (self.saved.get(app.id), self.asked.get(app.id))
+            {
+                if pair.light == tried.light {
+                    pair.light = saved.light.clone();
+                }
+                if pair.dark == tried.dark {
+                    pair.dark = saved.dark.clone();
+                }
+                self.mended.insert(app.id);
+            }
             self.panels.insert(app.id, pair);
             return;
         }
@@ -245,6 +293,12 @@ impl Keeper {
             // Someone may be halfway through a change.
             Err(_) => {}
         }
+    }
+
+    /// As after a crash, which puts nothing back.
+    #[cfg(test)]
+    pub fn forget_saved(&mut self) {
+        self.saved.clear();
     }
 
     #[cfg(test)]
@@ -258,7 +312,8 @@ impl Keeper {
         self.busy.insert(app.id);
         self.picks.remove(app.id);
         let on = self.panels.remove(app.id);
-        let is_on = on.is_some() && on == want;
+        let is_mended = self.mended.remove(app.id);
+        let is_on = on.is_some() && on == want && !is_mended;
         if want.is_none() {
             self.told.remove(app.id);
         }
@@ -329,8 +384,11 @@ impl Keeper {
 }
 
 impl Drop for Keeper {
-    /// Finishes what it started, so no app is left half changed.
+    /// Finishes what it started, so no app is left half changed, or in what only waited.
     fn drop(&mut self) {
+        for (id, want) in std::mem::take(&mut self.saved) {
+            self.want(id, want);
+        }
         // All are told to stop before any is waited for.
         let workers = std::mem::take(&mut self.workers).into_values();
         let threads: Vec<_> = workers.map(|(_, thread)| thread).collect();

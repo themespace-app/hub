@@ -354,8 +354,13 @@ These apps know nothing of the hub, so the hub changes their settings for them, 
   which the hub doesn't know and draws in gray. The first theme it's given changes its settings.
 - An app with its own theme takes the other's when they're grouped, whichever was dropped. Two
   of them make a group that has none until it's given one.
-- **Only what's accepted is written.** A waiting change shows on the piece but not in the app,
-  since a crashed hub couldn't take it back. The bar says so.
+- **A waiting change shows on the whole group at once**, also in the apps whose files the hub
+  writes. Reject, Undo and closing the hub put back what's saved. After a crash, they keep what
+  waited until the hub next opens, which puts what's saved back.
+- **Some still wait for Accept, and the bar names them:** an app in its own theme, as the first
+  one can install an extension and changes its settings, and an app that wouldn't show it at
+  once, so nothing is restarted for a try. A theme picked inside an app is a question for its
+  group, so that isn't shown on the others before the answer.
 - **Use its own theme** and **Take off the hub** both give the app its settings back, as they
   were before the hub. If someone changed the file since, only the lines the hub wrote go back.
   If those were changed too, the file is left alone.
