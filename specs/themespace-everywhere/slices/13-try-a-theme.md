@@ -30,6 +30,11 @@ A code or link shows its card because it doesn't say what it holds, and others c
 make one. That's also why an app link (slice 14) will. **Add** adds and uses the theme,
 as importing one did before. Signing in for a private code comes back to its card.
 The account menu's "Import themes" and "Import" in "Add a theme" open the same page.
+It has a tab for each way: Codes, Files and JSON; offline there's no Codes. Codes and JSON
+start with one field, and "Add another" gives one more. Only the tab in view is imported,
+and what's typed in the others stays. A code is written in capitals with its dash, which
+comes with the sixth letter, since shipped themes' codes have five and no dash. Files come
+in as soon as they're chosen or dropped.
 
 When some of several can't be opened, the list still shows the rest and says which are
 missing. If signing in may help, it offers that, and then opens everything again.
