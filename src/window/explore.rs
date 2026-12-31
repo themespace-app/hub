@@ -1,73 +1,16 @@
 //! Collections of themes, and the colors the website's Explore sorts them by.
-use themespace::{Color, Theme};
-
-/// Widely known themes, in the order they're shown. The website's Explore has the same ones.
-const CLASSICS: [&str; 16] = [
-    "Catppuccin",
-    "Tokyo Night",
-    "Dracula",
-    "Nord",
-    "Gruvbox",
-    "Rosé Pine",
-    "Solarized",
-    "Atom One Dark",
-    "Kanagawa",
-    "Everforest",
-    "GitHub",
-    "Monokai",
-    "Ayu",
-    "SynthWave '84",
-    "Flexoki",
-    "Vesper",
-];
-
-/// The families with a few themes in them, by how their names start.
-const FAMILIES: [&str; 14] = [
-    "Atelier",
-    "Black Metal",
-    "Catppuccin",
-    "Da One",
-    "Everforest",
-    "GitHub",
-    "Gruvbox",
-    "Lumina",
-    "Material",
-    "Nightfox",
-    "Rosé Pine",
-    "Stranger Theme",
-    "Tokyo Night",
-    "Windows",
-];
+use themespace::{Collection, Color, Theme};
 
 /// Themes that belong together, by name.
 pub(super) fn collections() -> impl Iterator<Item = &'static str> {
-    ["Classics", "ThemeSpace"]
-        .into_iter()
-        .chain(FAMILIES)
-        .chain(["Tinted Theming"])
+    Collection::all().iter().map(|collection| collection.name)
 }
 
 /// Where a theme is in a collection, if it's in it. One the person made never is.
 pub(super) fn place_in(collection: &str, theme: &Theme) -> Option<usize> {
-    let name = theme.name.to_lowercase();
-    let is_in = match collection {
-        "Classics" => return CLASSICS.iter().position(|classic| *classic == theme.name),
-        "ThemeSpace" => theme.author == "ThemeSpace",
-        // A theme of its own, not one of that family.
-        "Material" if name == "material dark" => false,
-        "Tinted Theming" => theme
-            .description
-            .ends_with("from the Tinted Theming collection."),
-        "Nightfox" => {
-            let foxes = ["night", "carbon", "dawn", "day", "dusk", "nord", "tera"];
-            let fox = name.strip_suffix("fox");
-            fox.is_some_and(|which| foxes.contains(&which))
-        }
-        family => name
-            .strip_prefix(&family.to_lowercase())
-            .is_some_and(|rest| !rest.starts_with(char::is_alphanumeric)),
-    };
-    is_in.then_some(0)
+    let all = Collection::all().iter();
+    let themes = &all.into_iter().find(|c| c.name == collection)?.themes;
+    themes.iter().position(|other| other.id == theme.id)
 }
 
 /// What someone would call the color of a theme's page, however faint. The website's
@@ -151,9 +94,9 @@ mod tests {
 
     #[test]
     fn every_collection_has_its_themes() {
-        for name in CLASSICS {
-            assert!(Theme::all().iter().any(|t| t.name == name), "{name}");
-        }
+        let classics = Theme::all().iter();
+        let classics = classics.filter(|t| place_in("Classics", t).is_some());
+        assert_eq!(classics.count(), 16);
         for collection in collections() {
             let themes = Theme::all().iter();
             let count = themes.filter(|t| place_in(collection, t).is_some()).count();
