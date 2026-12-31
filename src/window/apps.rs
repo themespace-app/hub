@@ -97,7 +97,7 @@ impl Window {
             }
             ui.add_space(6.0);
             let how = "An app with ThemeSpace built in appears here once you turn on Share themes \
-                       under Other apps, in that app's own settings.";
+                       under ThemeSpace Hub, in that app's own settings.";
             let how = wrapped(
                 ui,
                 how,

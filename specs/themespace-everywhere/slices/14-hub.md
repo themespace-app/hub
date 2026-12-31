@@ -50,7 +50,7 @@ card first (slice 13), since any website can open a `themespace://` link.
 
 ## Sharing, step 1
 
-In the panel, **Other apps** opens a switch, **Share themes**, then lists the other apps that
+In the panel, **ThemeSpace Hub** opens a switch, **Share themes**, then lists the other apps that
 share and their groups. It's off until someone turns it on, and until then the folder isn't
 made or read. A developer leaves it out with `hub = None`.
 
@@ -234,7 +234,7 @@ its name. All starts with what's worn, then favorites and the person's own.
   of it however the hub ends. An app only wears what's waiting while that lock is held, and
   looks twice a second, so nothing is left on after a crash.
 - An app wears it as it does a theme being tried: its own settings don't change and it has
-  nothing to save. A theme being made or tried in the app itself goes over it. **Other apps**
+  nothing to save. A theme being made or tried in the app itself goes over it. **ThemeSpace Hub**
   in its panel says what the hub is trying.
 - Accepting saves first and then stops waiting, so an app never flashes its old theme.
 - Someone who picks a theme in the app itself means it, so what waited for that app or its

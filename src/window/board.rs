@@ -896,8 +896,8 @@ impl Window {
                 "Share themes in their settings.",
             ],
             true => &[
-                "In an app's own settings, open Other apps and",
-                "turn on Share themes. The app then appears here.",
+                "In an app's own settings, open ThemeSpace Hub",
+                "and turn on Share themes. It then appears here.",
             ],
             false if !self.found.is_empty() => &[
                 "Click Add apps, at the top. Apps made",
@@ -906,7 +906,7 @@ impl Window {
             ],
             false => &[
                 "In an app's own settings, open",
-                "Other apps and turn on Share",
+                "ThemeSpace Hub and turn on Share",
                 "themes. The app then appears here.",
             ],
         };
