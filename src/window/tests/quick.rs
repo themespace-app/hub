@@ -189,6 +189,10 @@ fn a_collection_is_opened_first() {
     click(&mut h, "In use");
     assert!(row(&h, "Matcha") && row(&h, "Dracula") && !row(&h, "Comfy"));
     press(&mut h, Key::Tab);
+    assert!(row(&h, "Comfy") && !row(&h, "Atelier"));
+    // Past Official and Community.
+    press(&mut h, Key::Tab);
+    press(&mut h, Key::Tab);
     assert!(row(&h, "Atelier"));
 }
 

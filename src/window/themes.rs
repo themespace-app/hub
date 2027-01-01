@@ -23,6 +23,7 @@ const SIDE: f32 = 18.0;
 const HEADING: f32 = 48.0;
 /// How many worn themes show before someone asks for all.
 const WORN: usize = 8;
+pub(super) const AGAIN: &str = "Try again";
 const HOME: &str = "https://themespace.app";
 
 /// How the page was left.
@@ -374,7 +375,7 @@ impl Window {
                 act = act.take().or(did);
             }
             if is_empty {
-                self.nothing(ui, library, look);
+                act = act.take().or(self.nothing(ui, library, look));
             }
             ui.add_space(24.0 + self.changes.height);
         });
@@ -703,20 +704,31 @@ impl Window {
         response.on_hover_text(apps.join(", "))
     }
 
-    fn nothing(&self, ui: &mut Ui, library: &mut Library, look: &Look) {
+    /// Why a list is empty.
+    pub(super) fn nothing_in(&self, filters: &Filters) -> String {
+        let says = self.community.says();
+        let says = says.filter(|_| filters.tab == Tab::Community);
+        says.map_or_else(|| filters.nothing(), str::to_owned)
+    }
+
+    fn nothing(&self, ui: &mut Ui, library: &mut Library, look: &Look) -> Option<Act> {
         let width = ui.available_width();
         let row = ui.allocate_exact_size(vec2(width, 170.0), Sense::hover()).0;
-        let text = library.filters.nothing();
-        let middle = row.center();
-        let text = line(ui, &text, 14.5, false, look.ink, width - 40.0);
-        write_middle(ui.painter(), middle - vec2(0.0, 24.0), text);
-        let wide = look::key_width(ui, "Show all themes");
-        let at = Rect::from_center_size(middle + vec2(0.0, 16.0), vec2(wide, 33.0));
-        let name = "Show all themes";
+        let text = self.nothing_in(&library.filters);
+        let top = row.center_top() + vec2(0.0, 52.0);
+        let bottom = look::lines(ui, top, &text, 14.5, look.ink, width - 40.0);
+        let is_stuck = library.filters.tab == Tab::Community && self.community.is_stuck();
+        let name = if is_stuck { AGAIN } else { "Show all themes" };
+        let wide = look::key_width(ui, name);
+        let at = Rect::from_center_size(pos2(top.x, bottom + 30.0), vec2(wide, 33.0));
         if look::key(ui, at, name, name, Key::Plain, look).clicked() {
+            if is_stuck {
+                return Some(Act::LookAgain);
+            }
             library.filters = Filters::default();
             library.searched();
         }
+        None
     }
 
     /// A grid of themes.
@@ -943,7 +955,7 @@ impl Window {
     /// Copying a theme, and a link to it. One without a code has no link.
     pub(super) fn copies(&self, theme: &Theme) -> (Copied, Option<Copied>) {
         let name = &theme.name;
-        let Some(code) = self.now.settings.code(&theme.id) else {
+        let Some(code) = self.code_of(&theme.id) else {
             let json = (
                 format!("Copy {name} as JSON"),
                 theme.to_json(),

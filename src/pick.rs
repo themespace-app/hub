@@ -1,7 +1,7 @@
 //! What ThemeSpace's plugins inside other apps ask: which themes there are, and to put
 //! one on. It works whether the hub's window is open or not.
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::{self, Write},
     path::PathBuf,
     process::ExitCode,
@@ -179,7 +179,7 @@ fn import(s: &System, server: &str, text: &str) -> Result<Vec<Theme>, Error> {
 fn themes(s: &System, worn: Option<&Pair>) -> Vec<Theme> {
     let worn = worn.into_iter().flat_map(|pair| [&pair.dark, &pair.light]);
     let mut all: Vec<Theme> = Vec::new();
-    let mut ids = std::collections::BTreeSet::new();
+    let mut ids = BTreeSet::new();
     let every = worn
         .cloned()
         .chain(own(s).0.into_iter().map(|added| added.theme))
@@ -192,26 +192,23 @@ fn themes(s: &System, worn: Option<&Pair>) -> Vec<Theme> {
     all
 }
 
-/// The public themes with these words in them, and the one they're the code of. Each has its
-/// code as its ID, since anyone may call a theme what they like. The hub's own have theirs.
-pub fn found(s: &System, server: &str, words: &str) -> Result<Vec<Theme>, Error> {
+/// The themes people published with these words in them, and the one they're the code of. Each
+/// has its code as its ID, since anyone may call a theme what they like.
+pub fn published(s: &System, server: &str, words: &str) -> Result<Vec<Added>, Error> {
     let words = words.trim();
     let coded = match read_code(words) {
         Some(code) => by_code(s, server, &code)?,
         None => None,
     };
-    let coded = coded.map(|added| added.theme);
     let public = online::explore(server, words)?.into_iter();
-    let coded = coded.into_iter();
-    let coded = coded.chain(public.map(|found| named_by(&found.code, found.theme)));
-    let named = words.to_lowercase();
-    let ours = Theme::all().iter().filter(|theme| {
-        let has = |text: &str| text.to_lowercase().contains(&named);
-        !named.is_empty() && (has(&theme.name) || has(&theme.author))
+    let public = public.map(|found| Added {
+        theme: named_by(&found.code, found.theme),
+        code: Some(found.code),
+        private: found.private,
     });
-    let mut ids = std::collections::BTreeSet::new();
-    let all = coded.chain(ours.cloned());
-    Ok(all.filter(|theme| ids.insert(theme.id.clone())).collect())
+    let mut ids = BTreeSet::new();
+    let all = coded.into_iter().chain(public);
+    Ok(all.filter(|one| ids.insert(one.theme.id.clone())).collect())
 }
 
 /// Anyone may call a theme what they like, also what a built-in one is called, so one from
@@ -325,7 +322,9 @@ pub fn pick_in(s: &System, hub: &Hub, args: &Args) -> Result<(), Error> {
     let here = here(&board, id)?;
     if args.online {
         let words = args.rest.join(" ");
-        list(s, &here, &found(s, args.server(), &words)?, args);
+        let found = published(s, args.server(), &words)?.into_iter();
+        let found: Vec<_> = found.map(|one| one.theme).collect();
+        list(s, &here, &found, args);
         return Ok(());
     }
     if args.import {
@@ -336,7 +335,16 @@ pub fn pick_in(s: &System, hub: &Hub, args: &Args) -> Result<(), Error> {
     if args.star {
         return star(s, args.server(), &args.rest.join(" "));
     }
+    if args.tabs {
+        let collections = Collection::all().iter().map(|one| one.name);
+        TABS.into_iter().chain(collections).for_each(say);
+        return Ok(());
+    }
     let themes = themes(s, here.app.wears.as_ref());
+    if let Some(tab) = &args.tab {
+        list(s, &here, &in_tab(s, args.server(), themes, tab)?, args);
+        return Ok(());
+    }
     let Some(wanted) = args.rest.first() else {
         list(s, &here, &themes, args);
         return Ok(());
@@ -415,6 +423,90 @@ fn shown(theme: &Theme, mode: Appearance) -> Value {
     Value::Object(colors.collect::<Map<_, _>>())
 }
 
+/// For plugins in a language that can't read JSON: what's worn, and then a theme each. New
+/// columns only go at the end, as a plugin can be newer or older than the hub.
+fn lines(s: &System, here: &Here, themes: &[Theme]) -> Vec<String> {
+    let (added, favorites) = own(s);
+    let is_mine = |theme: &Theme| added.iter().any(|added| added.theme.id == theme.id);
+    let is_official = |theme: &Theme| Theme::all().iter().any(|ours| ours.id == theme.id);
+    let mut lines = Vec::new();
+    // Lazygit would list what's worn as a theme too.
+    if here.app.program != "lazygit" {
+        let worn = here.app.wears.as_ref();
+        let [light, dark] = [worn.map(|p| &*p.light.id), worn.map(|p| &*p.dark.id)];
+        lines.push(format!(
+            "{}\t{}\t{}\t{}",
+            light.unwrap_or_default(),
+            dark.unwrap_or_default(),
+            others(here).collect::<Vec<_>>().join(", "),
+            names(Collection::all().iter())
+        ));
+    }
+    for theme in themes {
+        let none = String::new;
+        let colors = theme.colors(theme.default_appearance());
+        let [back, front, accent] = colors.map_or([none(), none(), none()], |c| {
+            [c.background, c.foreground, c.accent].map(|color| color.to_string())
+        });
+        let has = match BOTH.map(|mode| theme.palette(mode).is_some()) {
+            [true, false] => "light",
+            [false, true] => "dark",
+            _ => "both",
+        };
+        let name = theme.name.replace(char::is_control, " ");
+        let what = [
+            ("o", is_official(theme) && !is_mine(theme)),
+            ("m", is_mine(theme)),
+            ("f", favorites.contains(&theme.id)),
+        ];
+        let what: String = what
+            .iter()
+            .filter(|(_, is)| *is)
+            .map(|(what, _)| *what)
+            .collect();
+        let inside = Collection::all().iter();
+        let inside = inside.filter(|one| !is_mine(theme) && holds(one, theme));
+        lines.push(format!(
+            "{}\t{name}\t{has}\t{back}\t{front}\t{accent}\t{what}\t{}",
+            theme.id,
+            names(inside)
+        ));
+    }
+    lines
+}
+
+fn holds(collection: &Collection, theme: &Theme) -> bool {
+    collection.themes.iter().any(|ours| ours.id == theme.id)
+}
+
+fn names<'a>(collections: impl Iterator<Item = &'a Collection>) -> String {
+    let names: Vec<_> = collections.map(|one| one.name).collect();
+    names.join("|")
+}
+
+/// The themes of one tab, or of a collection, by the name it's shown with.
+fn in_tab(s: &System, server: &str, themes: Vec<Theme>, tab: &str) -> Result<Vec<Theme>, Error> {
+    let (added, favorites) = own(s);
+    let is_mine = |theme: &Theme| added.iter().any(|added| added.theme.id == theme.id);
+    let collection = Collection::all().iter().find(|one| one.name == tab);
+    if tab == "Community" {
+        let found = published(s, server, "")?.into_iter();
+        return Ok(found.map(|one| one.theme).collect());
+    }
+    let is_there = |theme: &Theme| match (tab, collection) {
+        ("All", _) => true,
+        ("Favorites", _) => favorites.contains(&theme.id),
+        ("Mine", _) => is_mine(theme),
+        ("Official", _) => !is_mine(theme) && Theme::all().iter().any(|ours| ours.id == theme.id),
+        (_, Some(collection)) => !is_mine(theme) && holds(collection, theme),
+        _ => false,
+    };
+    Ok(themes.into_iter().filter(is_there).collect())
+}
+
+/// What a menu with only one level starts with: the tabs, and then the collections.
+const TABS: [&str; 5] = ["All", "Favorites", "Mine", "Official", "Community"];
+
 fn list(s: &System, here: &Here, themes: &[Theme], args: &Args) {
     let worn = |mode| -> Option<&str> {
         let pair = here.app.wears.as_ref()?;
@@ -424,34 +516,12 @@ fn list(s: &System, here: &Here, themes: &[Theme], args: &Args) {
         })
     };
     let [light, dark] = BOTH.map(worn);
-    // For plugins in a language that can't read JSON: what's worn, and then a theme each.
+    let (added, favorites) = own(s);
+    let is_official = |theme: &Theme| Theme::all().iter().any(|ours| ours.id == theme.id);
+    let is_mine = |theme: &Theme| added.iter().any(|added| added.theme.id == theme.id);
     if args.lines {
-        let names: Vec<_> = others(here).collect();
-        let none = String::new;
-        // Lazygit would list what's worn as a theme too.
-        if here.app.program != "lazygit" {
-            say(format!(
-                "{}\t{}\t{}",
-                light.unwrap_or_default(),
-                dark.unwrap_or_default(),
-                names.join(", ")
-            ));
-        }
-        for theme in themes {
-            let colors = theme.colors(theme.default_appearance());
-            let [back, front, accent] = colors.map_or([none(), none(), none()], |c| {
-                [c.background, c.foreground, c.accent].map(|color| color.to_string())
-            });
-            let has = match BOTH.map(|mode| theme.palette(mode).is_some()) {
-                [true, false] => "light",
-                [false, true] => "dark",
-                _ => "both",
-            };
-            let name = theme.name.replace(char::is_control, " ");
-            say(format!(
-                "{}\t{name}\t{has}\t{back}\t{front}\t{accent}",
-                theme.id
-            ));
+        for line in lines(s, here, themes) {
+            say(line);
         }
         return;
     }
@@ -461,13 +531,12 @@ fn list(s: &System, here: &Here, themes: &[Theme], args: &Args) {
         }
         return;
     }
-    let (added, favorites) = own(s);
     let all = themes.iter().map(|theme| {
         json!({
             "id": theme.id,
             "name": theme.name,
-            "official": Theme::all().iter().any(|ours| ours.id == theme.id),
-            "mine": added.iter().any(|added| added.theme.id == theme.id),
+            "official": is_official(theme),
+            "mine": is_mine(theme),
             "light": shown(theme, Appearance::Light),
             "dark": shown(theme, Appearance::Dark),
         })
@@ -494,6 +563,14 @@ fn collections(args: &Args) -> Vec<Value> {
         json!({ "name": one.name, "themes": ids })
     });
     all.collect()
+}
+
+#[cfg(test)]
+pub fn lines_for(s: &System, hub: &Hub, id: &str, tab: &str) -> Vec<String> {
+    let board = hub.board().unwrap();
+    let here = here(&board, id).unwrap();
+    let all = in_tab(s, "", themes(s, here.app.wears.as_ref()), tab).unwrap();
+    lines(s, &here, &all)
 }
 
 /// The other apps a pick changes.

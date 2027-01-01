@@ -34,10 +34,10 @@ const EVERY: Duration = Duration::from_secs(5 * 60);
 const CALM: Duration = Duration::from_secs(2);
 
 /// An answer that's on its way.
-struct Coming<T>(Receiver<T>);
+pub(super) struct Coming<T>(Receiver<T>);
 
 impl<T: Send + 'static> Coming<T> {
-    fn start(ctx: &Context, work: impl FnOnce() -> T + Send + 'static) -> Self {
+    pub fn start(ctx: &Context, work: impl FnOnce() -> T + Send + 'static) -> Self {
         let (say, answer) = channel();
         let ctx = ctx.clone();
         thread::spawn(move || {
@@ -47,7 +47,7 @@ impl<T: Send + 'static> Coming<T> {
         Self(answer)
     }
 
-    fn take(&self) -> Option<T> {
+    pub fn take(&self) -> Option<T> {
         match self.0.try_recv() {
             Ok(answer) => Some(answer),
             Err(TryRecvError::Empty) => None,

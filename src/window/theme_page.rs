@@ -135,7 +135,7 @@ impl Window {
         let (copy, link) = self.copies(theme);
         let mut x = at.x;
         for (i, (what, text, said)) in [Some(copy), link].into_iter().flatten().enumerate() {
-            let short = match (i, self.now.settings.code(&theme.id)) {
+            let short = match (i, self.code_of(&theme.id)) {
                 (0, Some(_)) => format!("Code {text}"),
                 (0, None) => "Copy JSON".to_owned(),
                 _ => "Copy link".to_owned(),

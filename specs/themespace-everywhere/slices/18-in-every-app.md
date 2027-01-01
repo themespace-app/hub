@@ -93,14 +93,61 @@ hub's quick list, as far as that app can draw it. Apps that only have a menu get
   command.
 - ThemeSpace's server works out the colors, with the same `core` that wrote the plugin's own themes, as
   `GET /api/plugins/<app>/themes?q=`: the file the plugin carries, with the themes found in it. The
-  ID of a person's theme is its code, as anyone may call one `nord`. ThemeSpace's own keep theirs, so one
-  the plugin carries isn't there twice. A plugin finds colors by their names there,
+  ID of a person's theme is its code, as anyone may call one `nord`. Community leaves out what the plugin
+  carries, which Official has. A plugin finds colors by their names there,
   so one from before a change still can.
-- The hub's are `themespace pick --app <app> --online [words] --json`, or `--lines`, and `--star <theme>` and
-  `--import <code>`. `themespace pick <code>` puts one on.
+- **An app has In use only where it's the hub's.** In an app, what's worn is the first of All.
 
-Neovim has it. The others get it once the owner has seen that one, and so do the hub, the website and the
-panels for Official and Community.
+### How it looks and works, in every app
+
+An app draws it with its own list, menu or window. Within that:
+
+- The tabs are in the hub's order and with its names. The open one is filled, not only bolder.
+- What's worn has a dot, a favorite a star. The list says how many themes it has, such as `12 of 661`.
+- **Where someone can type**, typing searches at once, as in the hub, and Tab and Shift+Tab go through the
+  tabs. Ctrl+F stars, Ctrl+O imports, Ctrl+X takes one out of Mine, Ctrl+L goes between light, dark and both,
+  and Escape goes a step back and then closes. Neovim keeps its own way, with plain keys and `/`.
+- **Where there's only a menu**, the first menu is the tabs, with a row for Import, and each opens its themes.
+  In it, the first rows go back and search. A favorite is made in the app's own way if it has one. If it
+  has none, the row that's worn can be starred from the first menu.
+- The keys that work are named at the foot, the one for tabs too.
+
+### What a plugin and the hub say to each other
+
+A plugin asks the hub with `themespace pick --app <app>`. On its own, its own part answers the same questions
+in the same words, so the list is made once.
+
+| Asked with | Does |
+| --- | --- |
+| `--json` or `--lines` | Gives every theme that's here |
+| `--online [words]`, with one of those | Gives what people publish with these words, or the newest |
+| `--star <theme>` | Makes it a favorite, or not one any more. One from online is kept |
+| `--import <codes or links>`, with `--json` or `--lines` | Puts them in Mine, and gives them |
+| `--tab <name>`, with `--json` or `--lines` | Gives only one tab's, or a collection's, by its name |
+| `--tabs` | Gives the names of those, a line each, for a menu that can only go one step |
+| `<theme> [--mode light or dark]` | Puts it on. A code works too |
+
+`--json` has each theme's `official` and `mine`, and then `favorites` and `collections` by ID. `--lines` is for
+languages that can't read JSON, in columns with a tab between them:
+
+- The first line: what's worn in light, in dark, the other apps it changes, and the collections' names in the
+  hub's order with `|` between them.
+- Then a theme each: ID, name, `light`, `dark` or `both`, page, text and accent color, what it is, and its
+  collections with `|` between them. What it is has an `o` for official, an `m` for mine and an `f` for
+  favorite. Lazygit has no first line, as it would be a theme there.
+
+New columns are only ever added at the end, and a plugin does without one that's missing: someone can have a
+newer plugin than hub. A favorite's order isn't in `--lines`, so they're in the order of the list.
+
+A plugin's own `themes.tsv` has the colors' names and then the collections' names on its first line, and a
+theme each: ID, name, light half, dark half, radius and collections. A color that's mixed is named after
+what it's mixed from, so that a table from another day still fits.
+
+### What proves it
+
+Each plugin's check has a pretend ThemeSpace on this computer and nothing else: it's told where that is, and
+fails if anything else is asked. It has a theme whose ID, name and colors try to get out of the place they're put
+in, and that one is left out or harmless.
 
 ## What each does
 

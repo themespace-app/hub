@@ -182,8 +182,8 @@ in the sidebar once it does something.
   - A search field that says what it's for and is ready to type in, then every theme in rows:
     what it looks like in light and dark, and its name. The search is the one in Themes, colors
     included.
-  - Under the search, tabs: **All**, **Favorites**, **Mine**, **In use** and **Collections**. The
-    Tab key goes through them.
+  - Under the search, tabs: **All**, **Favorites**, **Mine**, **In use**, **Official**, **Community**
+    and **Collections**. The Tab key goes through them. They take two rows, the person's own first.
   - A star at a row's end adds a theme to the favorites or takes it out, at once: it isn't a change
     to an app. They're kept by ID in `hub.json`. A row that loses its star stays until the tab is
     opened again.
@@ -235,20 +235,27 @@ Decided 2027-01-01.
 ### The same tabs wherever themes are listed
 
 Every list of themes has the same tabs in the same order: **All**, **Favorites**, **Mine**,
-**In use**, **Collections**. After them comes light or dark, then the colors.
+**In use**, **Official**, **Community**, **Collections**. After them comes light or dark, then the
+colors. The owner chose Official and Community on 2027-01-02, over "Built-in" and a filter.
+
+- **Official** is what comes with ThemeSpace, whoever made it. Each still says its author.
+- **Community** is what people publish, the newest first. It's the only tab that goes online, and only
+  once it's opened. A search there asks ThemeSpace, by name or author, or opens a code. It says when
+  it can't get there, with a way to try again, and everything else works. A star keeps the theme and its
+  colors. All has none of these until they're kept, since it works without internet.
 
 - A tab is left out where it can't work, never because it's empty now. Favorites and Mine need
   somewhere to keep them, and In use needs something that wears a theme.
 - When the open tab goes away, such as after signing out, All opens.
 
-| Where | Favorites | Mine | In use | Collections |
-| --- | --- | --- | --- | --- |
-| The hub: Themes, and the quick list | yes | yes | what the apps wear | yes |
-| The website's Explore | yes, in the account or this browser | yes, in the account or this browser | no: nothing there wears a theme | yes |
-| The panels in apps | yes, in the app's settings | yes, in the app's settings | the light and dark one in use | those its themes are in |
+| Where | Favorites | Mine | In use | Official | Community | Collections |
+| --- | --- | --- | --- | --- | --- | --- |
+| The hub: Themes, and the quick list | yes | yes | what the apps wear | yes | yes | yes |
+| The website's Explore | yes, in the account or this browser | yes, in the account or this browser | no: nothing there wears a theme | yes | yes | yes |
+| The panels in apps | yes, in the app's settings | yes, in the app's settings | the light and dark one in use | the app's own catalog | where the app is online | those its themes are in |
 
-- Named sets, such as Classics, ThemeSpace's own and what people publish, are collections.
-  Published themes are only there online.
+- Named sets, such as Classics and ThemeSpace's own, are collections. What people publish was one until
+  it got its own tab, so it isn't in both.
 - What's worked out from a theme's colors is a filter, not a tab.
 
 In the hub, the Themes page and the quick list share the favorites and the choice of light or dark.

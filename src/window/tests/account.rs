@@ -241,13 +241,14 @@ fn a_plugin_finds_themes_online_and_puts_one_on_the_whole_group() {
         pick::pick_in(&system, &Desk::hub(&desk.folder, "Plugin"), &args)
     };
     let ids = |words: &str| -> Vec<String> {
-        let found = pick::found(&system, &site.address, words).unwrap();
-        found.into_iter().map(|theme| theme.id).collect()
+        let found = pick::published(&system, &site.address, words).unwrap();
+        found.into_iter().map(|one| one.theme.id).collect()
     };
     // Whatever someone calls a theme, it isn't mistaken for the hub's.
-    assert_eq!(ids("moss"), ["kqmxhtzr", "darkmoss"]);
+    assert_eq!(ids("moss"), ["kqmxhtzr"]);
     assert_eq!(ids("KQMX-HTZR"), ["kqmxhtzr"]);
-    assert!(ids("nord").contains(&"nord".to_owned()));
+    // What comes with the hub has its own tab.
+    assert!(ids("nord").is_empty());
     // The code of one the hub has isn't a second of it.
     let nord = themespace::Settings::default()
         .code("nord")
@@ -597,4 +598,140 @@ fn account_pictures() {
     click(&mut h, "Try again");
     until(&mut h, "sign-in ended");
     save(&mut h, "ended-narrow");
+}
+
+/// Until ThemeSpace answered, or didn't.
+fn answered(h: &mut Harness<'_, Window>) {
+    for _ in 0..400 {
+        h.run();
+        let window = h.state();
+        if window.community.says().is_none() || window.community.is_stuck() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    panic!("no answer");
+}
+
+#[test]
+fn what_people_publish_has_its_own_tab() {
+    let (desk, site) = (Desk::new(&[("Paint", "nord")]), Site::new());
+    let mut h = Desk::show(desk.window_of(&site.address), vec2(1100.0, 750.0));
+    click(&mut h, "Themes");
+    search(&mut h, "moss");
+    click(&mut h, "Official");
+    assert!(says(&h, "Open Darkmoss") && !says(&h, "Open Moss"));
+    search(&mut h, "");
+    // Nobody is asked anything until someone opens it.
+    assert!(site.kept().asked.is_empty());
+    click(&mut h, "Community");
+    answered(&mut h);
+    assert!(says(&h, "Open Moss") && !says(&h, "Open Nord") && !says(&h, "Darkmoss"));
+    assert_eq!(site.kept().asked, ["GET /api/themes"]);
+
+    // A name that's typed is one question, not one for each letter.
+    for text in ["r", "ru", "rust"] {
+        search(&mut h, text);
+    }
+    thread::sleep(Duration::from_millis(400));
+    h.run();
+    answered(&mut h);
+    assert!(!says(&h, "Open "));
+    let window = h.state();
+    let nothing = window.nothing_in(&window.library.filters);
+    assert_eq!(nothing, "Nobody has published a theme called \"rust\".");
+    assert_eq!(site.kept().asked.len(), 2);
+    search(&mut h, "");
+    answered(&mut h);
+
+    // All doesn't have it until someone keeps it, and then the short list does too.
+    click(&mut h, "Add Moss to favorites");
+    site.kept().down = true;
+    click(&mut h, "All");
+    assert!(says(&h, "Open Moss"));
+    click(&mut h, "Board");
+    click(&mut h, "Paint, on its own");
+    click(&mut h, "Change theme");
+    click(&mut h, "Favorites");
+    click(&mut h, "Moss");
+    assert!(says(&h, "Accept"));
+
+    // Without ThemeSpace it says so, and looks again when asked.
+    click(&mut h, "Community");
+    answered(&mut h);
+    assert!(says(&h, "Try again"));
+    site.kept().down = false;
+    click(&mut h, "Try again");
+    answered(&mut h);
+    assert!(!says(&h, "Try again") && says(&h, "Moss, light mode only"));
+    click(&mut h, "Official");
+    assert!(!says(&h, "Moss, light mode only"));
+}
+
+#[test]
+fn a_menu_gets_the_tabs_in_columns() {
+    let desk = Desk::new(&[]).with_ghostty();
+    let mut window = desk.window();
+    window.act(&egui::Context::default(), Act::Add("ghostty"));
+    window.act(&egui::Context::default(), Act::Star("dracula".to_owned()));
+    window.keep();
+    let hub = Desk::hub(&desk.folder, "Plugin");
+    let in_tab = |tab| pick::lines_for(&desk.computer(&["ghostty"]), &hub, "ghostty", tab);
+    let lines = in_tab("All");
+    let first: Vec<_> = lines[0].split('\t').collect();
+    assert_eq!(first.len(), 4);
+    assert!(first[3].starts_with("Classics|"), "{first:?}");
+    let dracula = lines.iter().find(|line| line.starts_with("dracula\t"));
+    let dracula: Vec<_> = dracula.unwrap().split('\t').collect();
+    assert_eq!(dracula[2..3], ["both"]);
+    assert_eq!(dracula[6], "of");
+    assert!(dracula[7].split('|').any(|name| name == "Classics"));
+    assert!(lines[1..].iter().all(|line| line.split('\t').count() == 8));
+    assert_eq!(in_tab("Classics").len(), 17);
+    assert_eq!(in_tab("Favorites").len(), 2);
+    assert_eq!(in_tab("Mine").len(), 1);
+    assert_eq!(in_tab("Official").len(), lines.len());
+}
+
+#[test]
+#[ignore = "makes pictures to look at"]
+fn community_pictures() {
+    let out = PathBuf::from(std::env::var("SHOTS").unwrap());
+    for (size, tag) in [
+        (vec2(1100.0, 750.0), "l"),
+        (vec2(700.0, 560.0), "m"),
+        (vec2(360.0, 560.0), "s"),
+    ] {
+        let save = |h: &mut Harness<'static, Window>, name: &str| {
+            let picture = h.render().unwrap();
+            picture.save(out.join(format!("{tag}-{name}.png"))).unwrap();
+        };
+        let (desk, site) = (
+            Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]),
+            Site::new(),
+        );
+        let mut h = Desk::show(desk.window_of(&site.address), size);
+        click(&mut h, "Themes");
+        click(&mut h, "Official");
+        save(&mut h, "official");
+        click(&mut h, "Community");
+        answered(&mut h);
+        save(&mut h, "community");
+        site.kept().down = true;
+        click(&mut h, "All");
+        click(&mut h, "Community");
+        answered(&mut h);
+        save(&mut h, "down");
+        click(&mut h, "Board");
+        click(&mut h, "Paint, on its own");
+        click(&mut h, "Change theme");
+        save(&mut h, "quick");
+        click(&mut h, "Community");
+        answered(&mut h);
+        save(&mut h, "quick-down");
+        site.kept().down = false;
+        click(&mut h, "Try again");
+        answered(&mut h);
+        save(&mut h, "quick-community");
+    }
 }

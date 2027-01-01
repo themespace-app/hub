@@ -2,9 +2,9 @@
 use std::{f32::consts::FRAC_PI_4, sync::Arc};
 
 use eframe::egui::{
-    self, Color32, Context, CornerRadius, FontSelection, Galley, Id, Painter, Pos2, Rect, Response,
-    RichText, Role, Sense, Shape, Stroke, StrokeKind, TextWrapMode, Ui, Vec2, WidgetInfo,
-    WidgetText, pos2, vec2,
+    self, Align, Color32, Context, CornerRadius, FontId, FontSelection, Galley, Id, Painter, Pos2,
+    Rect, Response, RichText, Role, Sense, Shape, Stroke, StrokeKind, TextWrapMode, Ui, Vec2,
+    WidgetInfo, WidgetText, pos2, text::LayoutJob, vec2,
 };
 use themespace::{Appearance, Color, Mode, Settings, Theme, hub::Pair};
 use themespace_egui::color32;
@@ -387,6 +387,17 @@ pub fn segment(ui: &Ui, at: Rect, options: &[&str], now: usize, look: &Look) -> 
         }
     }
     clicked
+}
+
+/// Text around its middle, on as many lines as it takes. Where it ends.
+pub fn lines(ui: &Ui, top: Pos2, text: &str, size: f32, color: Color32, width: f32) -> f32 {
+    let font = FontId::proportional(size);
+    let mut job = LayoutJob::simple(text.to_owned(), font, color, width);
+    job.halign = Align::Center;
+    let text = ui.painter().layout_job(job);
+    let bottom = top.y + text.size().y;
+    ui.painter().galley(top, text, color);
+    bottom
 }
 
 /// Text that's a button, underlined.

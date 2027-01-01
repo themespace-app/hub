@@ -10,7 +10,7 @@ use themespace::{Appearance, Theme};
 
 use super::{
     Look, Window,
-    explore::{Tint, collections, place_in},
+    explore::{Tint, collections, is_official, place_in},
     look::{self, line, write},
     themes::fits,
     waiting::has,
@@ -27,15 +27,23 @@ pub(super) enum Tab {
     Favorites,
     Mine,
     InUse,
+    /// What comes with ThemeSpace.
+    Official,
+    /// What people publish there.
+    Community,
     /// All of them, or the themes in one.
     Collections(Option<&'static str>),
 }
 
-const TABS: [(Tab, &str); 5] = [
+/// The person's own, which are the first row where they don't fit in one.
+const OWN: usize = 4;
+const TABS: [(Tab, &str); 7] = [
     (Tab::All, "All"),
     (Tab::Favorites, "Favorites"),
     (Tab::Mine, "Mine"),
     (Tab::InUse, "In use"),
+    (Tab::Official, "Official"),
+    (Tab::Community, "Community"),
     (Tab::Collections(None), "Collections"),
 ];
 
@@ -84,6 +92,10 @@ impl Filters {
     /// Why the list is empty.
     pub fn nothing(&self) -> String {
         match (self.tab, self.color, self.side) {
+            (Tab::Community, None, None) => match self.query.trim() {
+                "" => "Nobody has published a theme yet.".to_owned(),
+                query => format!("Nobody has published a theme called \"{query}\"."),
+            },
             _ if self.is_typing() => {
                 let query = self.query.trim();
                 format!("No theme matches \"{query}\". Try a color, like blue.")
@@ -125,15 +137,16 @@ impl Filters {
         let now = self.place();
         let names = TABS.map(|(_, name)| name);
         let is_split = whole.height() > ROW;
-        let last = whole.with_min_y(whole.bottom() - whole.height().min(ROW));
-        let (at, side) = last.split_left_right_at_x(whole.right() - SIDES);
-        let (above, names) = names.split_at(if is_split { 3 } else { 0 });
+        let first = whole.with_max_y(whole.top() + whole.height().min(ROW));
+        let (at, side) = first.split_left_right_at_x(whole.right() - SIDES);
+        let (above, below) = names.split_at(if is_split { OWN } else { names.len() });
         // Out of range where another row has the open one.
-        let below = now.checked_sub(above.len()).unwrap_or(usize::MAX);
-        let mut chosen = look::segment(ui, at, names, below, look).map(|i| i + above.len());
+        let mut chosen = look::segment(ui, at, above, now, look);
         if is_split {
-            let at = whole.with_max_y(whole.top() + ROW);
-            chosen = chosen.or(look::segment(ui, at, above, now, look));
+            let at = whole.with_min_y(whole.bottom() - ROW);
+            let now = now.checked_sub(OWN).unwrap_or(usize::MAX);
+            let other = look::segment(ui, at, below, now, look);
+            chosen = chosen.or(other.map(|i| i + OWN));
         }
         if step > 0 {
             chosen = Some((now + step) % TABS.len());
@@ -273,13 +286,18 @@ impl Window {
             Some(Appearance::Dark) => &[Appearance::Dark],
             None => &[Appearance::Light, Appearance::Dark],
         };
-        let mut themes = self.every();
+        let mut themes = match tab {
+            Tab::Community => self.community.themes().collect(),
+            _ => self.every(),
+        };
         themes.retain(|theme| {
             let is_there = match tab {
-                Tab::All | Tab::Collections(None) => true,
+                // ThemeSpace did the search there.
+                Tab::All | Tab::Collections(None) | Tab::Community => true,
                 Tab::Favorites => filters.starred.contains(&theme.id),
                 Tab::Mine => self.is_yours(theme),
                 Tab::InUse => is_worn(theme),
+                Tab::Official => is_official(theme) && !self.is_yours(theme),
                 Tab::Collections(Some(name)) => {
                     !self.is_yours(theme) && place_in(name, theme).is_some()
                 }
@@ -294,6 +312,9 @@ impl Window {
                     None => there.next().is_some(),
                 }
         });
+        if tab == Tab::Community {
+            return themes;
+        }
         if filters.is_typing() {
             themes.retain(|theme| fits(theme, &filters.query).is_some());
             themes.sort_by_key(|theme| fits(theme, &filters.query));

@@ -3,6 +3,7 @@
 mod account;
 mod apps;
 mod board;
+mod community;
 mod explore;
 mod filters;
 mod history;
@@ -44,6 +45,7 @@ use crate::{
 };
 use account::Account;
 use board::Drag;
+use community::Community;
 use history::{History, Step, Who};
 use keeper::Keeper;
 use look::Look;
@@ -228,6 +230,8 @@ enum Act {
     },
     /// Adds a theme to the favorites, or takes it out.
     Star(String),
+    /// Asks ThemeSpace again, after it couldn't be reached.
+    LookAgain,
     /// Makes an app the hub themes always light, always dark, or as the computer is.
     Shows(String, Mode),
     /// For one mode, or both.
@@ -302,6 +306,7 @@ pub struct Window {
     changes: Changes,
     preview: Option<Theme>,
     library: Library,
+    community: Community,
     page: Page,
     undo: Vec<Before>,
     toast: Option<Toast>,
@@ -353,6 +358,7 @@ impl Window {
             file,
             keeper: Keeper::new(system.clone(), &now.modes),
             account: Account::new(&system, server),
+            community: Community::new(&system, server),
             history: History::open(&system),
             system,
             hub,
@@ -608,7 +614,16 @@ impl Window {
                 self.put_on(&id, &theme, mode);
                 return;
             }
+            Act::LookAgain => return self.community.again(),
             Act::Star(id) => {
+                // One from online is kept with its colors.
+                let is_known = self.every().iter().any(|theme| theme.id == id);
+                if !is_known && let Some(found) = self.community.find(&id).cloned() {
+                    let kept = self.change_themes(|settings| settings.insert_all(vec![found]));
+                    if kept.is_none() {
+                        return;
+                    }
+                }
                 let favorites = &mut self.now.favorites;
                 match favorites.iter().position(|starred| *starred == id) {
                     Some(at) => drop(favorites.remove(at)),
@@ -1233,6 +1248,7 @@ impl Window {
             ctx.request_repaint_after(soon);
         }
         self.keeper.watch(ctx);
+        self.look_online(ctx);
         while let Some(act) = self.hear_panels() {
             self.act(ctx, act);
         }

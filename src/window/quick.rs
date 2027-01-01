@@ -11,7 +11,7 @@ use super::{
     board::{Row, popup},
     filters::{Filters, Tab, check, star, star_name},
     look::{self, Sign, line, write},
-    themes::{half, search_field},
+    themes::{AGAIN, half, search_field},
     waiting::{has, only},
 };
 
@@ -20,7 +20,7 @@ const ROW: f32 = 38.0;
 /// How many rows there's room for, in a tall enough window.
 const SEEN: f32 = 7.5;
 /// What's over and under the rows.
-const REST: f32 = 170.0;
+const REST: f32 = 208.0;
 /// Between the list and the window's edge, or the changes.
 const EDGE: f32 = 8.0;
 pub struct Quick {
@@ -112,7 +112,9 @@ impl Window {
         let filters = &quick.filters;
         let is_worn = |theme: &Theme| quick.first.contains(&theme.id);
         let mut themes = self.filtered(filters, filters.tab, is_worn);
-        if !quick.is_typing() && !matches!(filters.tab, Tab::Collections(_)) {
+        // These have an order of their own.
+        let has_order = matches!(filters.tab, Tab::Collections(_) | Tab::Community);
+        if !quick.is_typing() && !has_order {
             themes.sort_by_key(|theme| {
                 let first = quick.first.iter().position(|id| *id == theme.id);
                 (
@@ -160,7 +162,8 @@ impl Window {
         ui.add_space(8.0);
         let was_choosing = quick.filters.choosing_side;
         let step = if back { Filters::BACK } else { next as usize };
-        let at = ui.allocate_exact_size(vec2(wide, 32.0), Sense::hover()).0;
+        let size = vec2(wide, Filters::size(ui, wide).y);
+        let at = ui.allocate_exact_size(size, Sense::hover()).0;
         // The search field keeps the keyboard, so nothing here takes it.
         let (sense, favorites) = (Sense::CLICK, &self.now.favorites);
         let (opened, side) = quick.filters.tabs(ui, at, step, favorites, sense, look);
@@ -225,12 +228,16 @@ impl Window {
         }
         if count == 0 {
             let area = ui.allocate_exact_size(vec2(wide, height), Sense::hover()).0;
-            let text = quick.filters.nothing();
-            look::write_middle(
-                ui.painter(),
-                area.center_top() + vec2(0.0, 28.0),
-                line(ui, &text, 13.0, false, look.quiet, wide),
-            );
+            let top = area.center_top() + vec2(0.0, 20.0);
+            let text = self.nothing_in(&quick.filters);
+            let bottom = look::lines(ui, top, &text, 13.0, look.quiet, wide - 24.0);
+            if quick.filters.tab == Tab::Community && self.community.is_stuck() {
+                let size = vec2(look::key_width(ui, AGAIN), 33.0);
+                let at = Rect::from_center_size(pos2(top.x, bottom + 28.0), size);
+                if look::key(ui, at, AGAIN, AGAIN, look::Key::Plain, look).clicked() {
+                    act = Some(Act::LookAgain);
+                }
+            }
         } else {
             let wears = self.wears(&quick.of);
             let mut clicked = None;

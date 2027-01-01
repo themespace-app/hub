@@ -1,9 +1,18 @@
 //! Collections of themes, and the colors the website's Explore sorts them by.
+use std::{collections::BTreeSet, sync::LazyLock};
+
 use themespace::{Collection, Color, Theme};
 
 /// Themes that belong together, by name.
 pub(super) fn collections() -> impl Iterator<Item = &'static str> {
     Collection::all().iter().map(|collection| collection.name)
+}
+
+/// Whether it comes with ThemeSpace, by its ID.
+pub(super) fn is_official(theme: &Theme) -> bool {
+    static IDS: LazyLock<BTreeSet<&str>> =
+        LazyLock::new(|| Theme::all().iter().map(|theme| &*theme.id).collect());
+    IDS.contains(&*theme.id)
 }
 
 /// Where a theme is in a collection, if it's in it. One the person made never is.
