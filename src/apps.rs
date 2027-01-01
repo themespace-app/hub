@@ -186,12 +186,26 @@ impl App {
         self.live.needs_restart() && self.id != "gedit"
     }
 
+    /// Whether the hub can make it always light or always dark. SmartGit has both, and only its
+    /// own setting says which.
+    pub fn has_modes(&self) -> bool {
+        self.id != "smartgit"
+    }
+
     /// What the hub would change to put a pair on. The folder is a temporary one.
-    pub fn dress(&self, s: &System, pair: &Pair, temporary: &Path) -> Result<Plan, Error> {
+    /// Without a mode, VS Code keeps the one chosen in its panel.
+    pub fn dress(
+        &self,
+        s: &System,
+        pair: &Pair,
+        mode: Option<Mode>,
+        temporary: &Path,
+    ) -> Result<Plan, Error> {
         match code(self) {
-            Some(code) => panel::plan(code, s, pair, temporary),
+            Some(code) => panel::plan(code, s, pair, mode, temporary),
             None => {
-                let mut plan = (self.plan)(s, &pair.as_one(HUB), Mode::System, temporary)?;
+                let mut plan =
+                    (self.plan)(s, &pair.as_one(HUB), mode.unwrap_or_default(), temporary)?;
                 plugins::add(s, self, &mut plan);
                 Ok(plan)
             }

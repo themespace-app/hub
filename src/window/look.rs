@@ -6,7 +6,7 @@ use eframe::egui::{
     RichText, Role, Sense, Shape, Stroke, StrokeKind, TextWrapMode, Ui, Vec2, WidgetInfo,
     WidgetText, pos2, vec2,
 };
-use themespace::{Appearance, Color, Settings, Theme, hub::Pair};
+use themespace::{Appearance, Color, Mode, Settings, Theme, hub::Pair};
 use themespace_egui::color32;
 
 /// Until it's given a theme.
@@ -159,8 +159,9 @@ pub fn tile(painter: &Painter, rect: Rect, light: &Theme, dark: &Theme) {
 
 /// What an app looks like in one mode.
 pub fn one_mode(painter: &Painter, rect: Rect, theme: &Theme, appearance: Appearance) {
-    side(painter, rect, CornerRadius::same(6), theme, appearance);
-    edge(painter, rect, 6);
+    let round = if rect.height() < 45.0 { 6 } else { 9 };
+    side(painter, rect, CornerRadius::same(round), theme, appearance);
+    edge(painter, rect, round);
 }
 
 fn side(
@@ -213,6 +214,16 @@ pub fn worn(painter: &Painter, rect: Rect, wears: Option<&Pair>, look: &Look) {
         Some(pair) => tile(painter, rect, &pair.light, &pair.dark),
         None => bare(painter, rect, look),
     }
+}
+
+/// The same for one that's always light or always dark: that half is all there is to see.
+pub fn worn_in(painter: &Painter, rect: Rect, wears: Option<&Pair>, mode: Mode, look: &Look) {
+    let (appearance, theme) = match (mode, wears) {
+        (Mode::Light, Some(pair)) => (Appearance::Light, &pair.light),
+        (Mode::Dark, Some(pair)) => (Appearance::Dark, &pair.dark),
+        _ => return worn(painter, rect, wears, look),
+    };
+    one_mode(painter, rect, theme, appearance);
 }
 
 pub fn pair_name(wears: Option<&Pair>) -> String {

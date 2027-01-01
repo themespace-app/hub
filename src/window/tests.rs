@@ -445,6 +445,84 @@ fn light_and_dark_are_the_hubs_own() {
     assert!(desk.window().now.settings.mode == Mode::System);
 }
 
+/// With `SHOTS`, also a picture.
+#[test]
+fn an_app_can_be_light_in_a_group_that_is_dark() {
+    let desk = Desk::new(&[("Notes", "nord")]).with_ghostty();
+    let mut window = desk.window();
+    let ctx = egui::Context::default();
+    window.act(&ctx, Act::Add("ghostty"));
+    let with = window.board.apps.iter().find(|app| app.name == "Notes");
+    let with = with.unwrap().program.clone();
+    let app = "ghostty".to_owned();
+    window.act(&ctx, Act::Group { app, with });
+    window.naming = None;
+    let mut h = Desk::show(window, vec2(1100.0, 750.0));
+    settled(&mut h);
+    let auto = desk.ghostty();
+    click(&mut h, "Ghostty, in Ghostty and Notes");
+    click(&mut h, "Light");
+    settled(&mut h);
+    if let Some(out) = std::env::var_os("SHOTS") {
+        let picture = h.render().unwrap();
+        let out = PathBuf::from(out).join("always-light.png");
+        picture.save(out).unwrap();
+    }
+    let light = desk.ghostty();
+    assert_ne!(light, auto);
+    // The menu is still there, and it's nobody's but Ghostty's.
+    click(&mut h, "Dark");
+    settled(&mut h);
+    assert_ne!(desk.ghostty(), light);
+    click(&mut h, "Light");
+    settled(&mut h);
+    assert!(h.state().changes.pairs.is_empty());
+    drop(h);
+    let mut h = desk.open(1100.0);
+    settled(&mut h);
+    assert_eq!(desk.ghostty(), light);
+    click(&mut h, "Ghostty, in Ghostty and Notes");
+    click(&mut h, "Auto");
+    settled(&mut h);
+    assert_eq!(desk.ghostty(), auto);
+    // An app that shares its themes itself has that in its own panel.
+    h.key_press(Key::Escape);
+    h.run();
+    click(&mut h, "Notes, in Ghostty and Notes");
+    assert!(h.query_by_label("Auto").is_none());
+}
+
+#[test]
+fn light_or_dark_in_the_panel_and_in_the_hub_are_the_same() {
+    let desk = Desk::new(&[("Notes", "nord")]);
+    let (mut h, settings) = with_code(&desk, 1100.0, true);
+    let ctx = h.ctx.clone();
+    let mode = |h: &Harness<'_, Window>| h.state().keeper.mode("vscode");
+    assert!(mode(&h) == Mode::System);
+    h.state_mut()
+        .act(&ctx, Act::Shows("vscode".to_owned(), Mode::Light));
+    settled(&mut h);
+    assert_eq!(in_panel(&settings).1["mode"], "light");
+    let says = fs::read_to_string(&settings).unwrap();
+    assert!(
+        says.contains("\"workbench.colorTheme\": \"ThemeSpace Light\""),
+        "{says}"
+    );
+    looks(&mut h);
+    assert!(!h.state().keeper.picks.contains_key("vscode"));
+    // Someone chooses another in the panel.
+    let (file, mut now) = in_panel(&settings);
+    now["mode"] = "dark".into();
+    fs::write(file, now.to_string()).unwrap();
+    looks(&mut h);
+    assert!(mode(&h) == Mode::Dark);
+    // A theme for the group leaves that alone.
+    pick_in_panel(&settings, "dracula");
+    looks(&mut h);
+    settled(&mut h);
+    assert_eq!(in_panel(&settings).1["mode"], "dark");
+}
+
 #[test]
 fn a_narrow_window_has_rows_and_still_groups() {
     let mut desk = Desk::new(&[("Notes", "dracula"), ("Paint", "nord")]);

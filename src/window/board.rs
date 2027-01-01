@@ -8,7 +8,12 @@ use eframe::egui::{
     text::{CCursor, CCursorRange, TextWrapping},
     vec2,
 };
-use themespace::hub::{BoardApp, Pair};
+use themespace::{
+    Mode,
+    hub::{BoardApp, Pair},
+};
+
+use crate::apps::App;
 
 use super::{
     Act, Look, Window,
@@ -82,10 +87,11 @@ fn draw_app(
     cell: Rect,
     app: &BoardApp,
     [hot, behind]: [bool; 2],
+    mode: Mode,
     look: &Look,
 ) {
     let tile = Rect::from_min_size(cell.min + vec2(4.0, 9.0), vec2(102.0, 74.0));
-    look::worn(painter, tile, app.wears.as_ref(), look);
+    look::worn_in(painter, tile, app.wears.as_ref(), mode, look);
     let badge = Rect::from_min_size(cell.min + vec2(4.0, 91.0), Vec2::splat(26.0));
     draw_badge(ui, painter, badge, &app.name, app.wears.as_ref(), look);
 
@@ -494,7 +500,8 @@ impl Window {
                 painter.clone()
             };
             let behind = self.keeper.is_behind(&app.program);
-            draw_app(ui, &painter, cell, app, [hot, behind], look);
+            let mode = self.keeper.mode(&app.program);
+            draw_app(ui, &painter, cell, app, [hot, behind], mode, look);
             if self.keeper.problems.contains_key(&*app.program) {
                 look::flag(ui, &painter, cell.min + vec2(103.0, 12.0), look);
             }
@@ -752,6 +759,17 @@ impl Window {
         act
     }
 
+    /// Whether an app is always light or always dark. The menu stays, to see it.
+    fn mode_row(&self, ui: &mut Ui, app: &BoardApp, look: &Look) -> Option<Act> {
+        const MODES: [Mode; 3] = [Mode::System, Mode::Light, Mode::Dark];
+        let size = vec2(ui.available_width(), 34.0);
+        let (at, _) = ui.allocate_exact_size(size, Sense::hover());
+        let now = self.keeper.mode(&app.program);
+        let now = MODES.iter().position(|mode| *mode == now)?;
+        let chosen = look::segment(ui, at, &["Auto", "Light", "Dark"], now, look)?;
+        Some(Act::Shows(app.program.clone(), MODES[chosen]))
+    }
+
     fn app_rows(&mut self, ui: &mut Ui, app: &BoardApp, id: &str, look: &Look) -> Option<Act> {
         let mut act = None;
         let program = || app.program.clone();
@@ -783,6 +801,11 @@ impl Window {
             ui.separator();
         }
         act = act.or(self.theme_rows(ui, id, look));
+        if app.by_hub && app.wears.is_some() && known(&app.program).is_some_and(App::has_modes) {
+            ui.add_space(4.0);
+            act = act.or(self.mode_row(ui, app, look));
+            ui.add_space(4.0);
+        }
         ui.separator();
         if app.group.is_some() && pick(ui, look, Sign::Out, "Take out of its group") {
             act = Some(Act::Out {
@@ -880,7 +903,8 @@ impl Window {
         }
         let across = places::across(apps.len(), columns);
         for (i, app) in apps.into_iter().enumerate() {
-            draw_app(ui, &painter, cell(plate, across, i), app, [false; 2], look);
+            let (cell, mode) = (cell(plate, across, i), self.keeper.mode(&app.program));
+            draw_app(ui, &painter, cell, app, [false; 2], mode, look);
         }
     }
 

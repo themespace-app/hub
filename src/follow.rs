@@ -43,6 +43,8 @@ struct Held {
 #[derive(Serialize, Deserialize)]
 struct Kept {
     pair: Pair,
+    #[serde(default)]
+    mode: Mode,
     /// When it got its first theme, and this one, in seconds since 1970.
     #[serde(default)]
     first: u64,
@@ -309,6 +311,16 @@ pub fn picked(s: &System, app: &App) -> Result<Option<Pick>, Error> {
 /// Makes an app wear a pair, or what it had before the hub. It does nothing when
 /// that's so already.
 pub fn follow(s: &System, app: &App, pair: Option<&Pair>) -> Result<(), Error> {
+    follow_in(s, app, pair, None)
+}
+
+/// The same, always light, always dark or as the computer is. Without that, it stays as it is.
+pub fn follow_in(
+    s: &System,
+    app: &App,
+    pair: Option<&Pair>,
+    mode: Option<Mode>,
+) -> Result<(), Error> {
     if pair.is_none() && !is_kept(s, app) {
         return Ok(());
     }
@@ -316,18 +328,34 @@ pub fn follow(s: &System, app: &App, pair: Option<&Pair>) -> Result<(), Error> {
     let kept = kept(s, app)?;
     match (pair, kept) {
         (None, None) => Ok(()),
-        (Some(pair), Some(kept)) if kept.pair == *pair => Ok(()),
-        (Some(pair), kept) => dress(s, app, pair, kept),
+        (Some(pair), Some(kept))
+            if kept.pair == *pair
+                && mode.is_none_or(|mode| mode == panel::mode(s, app).unwrap_or(kept.mode)) =>
+        {
+            Ok(())
+        }
+        (Some(pair), kept) => dress(s, app, pair, mode, kept),
         (None, Some(kept)) => give_back(s, app, &kept),
     }
 }
 
-fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), Error> {
+fn dress(
+    s: &System,
+    app: &App,
+    pair: &Pair,
+    mode: Option<Mode>,
+    last: Option<Kept>,
+) -> Result<(), Error> {
+    let on_now = panel::mode(s, app).or(last.as_ref().map(|last| last.mode));
+    let asked = mode;
+    let mode = mode.or(on_now).unwrap_or_default();
+    // Its panel only hears of one someone just chose.
+    let told = if app.picks { asked } else { Some(mode) };
     let temporary = tempfile::Builder::new()
         .prefix("themespace-")
         .tempdir()
         .map_err(|error| Error(format!("Couldn't make a temporary folder: {error}.")))?;
-    let plan = app.dress(s, pair, temporary.path())?;
+    let plan = app.dress(s, pair, told, temporary.path())?;
     let mut files = Vec::new();
     for change in &plan.changes {
         let now = read(&change.path)?;
@@ -343,10 +371,20 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
             after: change.content.clone(),
         });
     }
+    // What it needs no more, as in another mode, goes once the app gets its own back.
+    for held in last.iter().flat_map(|last| &last.files) {
+        if !files.iter().any(|file| file.path == held.path) {
+            files.push(Held {
+                was: Some(held.after.clone()),
+                ..held.clone()
+            });
+        }
+    }
     let at = SystemTime::now().duration_since(UNIX_EPOCH);
     let at = at.map_or(0, |at| at.as_secs());
     let next = Kept {
         pair: pair.clone(),
+        mode,
         first: last.as_ref().map_or(at, |last| last.first),
         at,
         files,
@@ -378,7 +416,7 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
     };
     let done = change();
     if matches!(done, Ok(false)) {
-        return dress(s, app, pair, Some(next));
+        return dress(s, app, pair, asked, Some(next));
     }
     if let Err(error) = done {
         for held in next.files.iter().filter(changed) {
@@ -394,7 +432,7 @@ fn dress(s: &System, app: &App, pair: &Pair, last: Option<Kept>) -> Result<(), E
         return Err(error);
     }
     let worn = pair.as_one(HUB);
-    show_now(s, app, Some((&worn, Mode::System)), plan.first());
+    show_now(s, app, Some((&worn, mode)), plan.first());
     Ok(())
 }
 
@@ -496,6 +534,7 @@ pub fn restart(
     s: &System,
     app: &App,
     pair: Option<&Pair>,
+    mode: Option<Mode>,
     start: fn(&Path) -> io::Result<()>,
 ) -> Result<(), Error> {
     if !running::close(s, app) {
@@ -506,7 +545,7 @@ pub fn restart(
     if let Some(pair) = pair {
         let _lock = alone(s, app)?;
         let kept = kept(s, app)?;
-        dress(s, app, pair, kept)?;
+        dress(s, app, pair, mode, kept)?;
     }
     let program = app.starts.iter().find_map(|name| s.which(name));
     let started = program.map(|program| start(&program));
@@ -795,7 +834,7 @@ pub mod tests {
         follow(&s, app, pair.as_ref()).unwrap();
         println!("BEHIND {}", is_behind(&s, app));
         if asked.last() == Some(&"restart") {
-            restart(&s, app, pair.as_ref(), crate::system::start).unwrap();
+            restart(&s, app, pair.as_ref(), None, crate::system::start).unwrap();
             println!("BEHIND {}", is_behind(&s, app));
         }
     }
@@ -1024,6 +1063,55 @@ pub mod tests {
                 || path.ends_with(".local/share/themespace");
             !is_hubs && (name.starts_with("themespace") || has_folder(&path))
         })
+    }
+
+    #[test]
+    fn an_app_can_always_be_light_while_the_computer_is_dark() {
+        for app in APPS.iter().filter(|app| !app.picks && app.has_modes()) {
+            let wears = |mode| {
+                let folder = tempfile::tempdir().unwrap();
+                let s = computer(folder.path(), &["bat", "tmux"]);
+                let had = opened(&s);
+                // Without where it is, and what the hub keeps for itself.
+                let files = || {
+                    let is_apps = |path: &Path| !path.starts_with(&s.state);
+                    let files = all(&s.home).into_iter().filter(|(path, _)| is_apps(path));
+                    let home = s.home.to_string_lossy().into_owned();
+                    files
+                        .map(|(path, text)| {
+                            let path = path.strip_prefix(&s.home).unwrap().to_owned();
+                            (path, text.replace(&home, ""))
+                        })
+                        .collect::<Vec<_>>()
+                };
+                let has = |some: &[(PathBuf, String)]| {
+                    let now = files();
+                    // Where a line is doesn't matter, nor does one that's no longer used.
+                    some.iter().all(|(path, text)| {
+                        let now = now.iter().find(|(other, _)| other == path);
+                        now.is_some_and(|(_, now)| {
+                            text.lines()
+                                .all(|line| now.lines().any(|other| other == line))
+                        })
+                    })
+                };
+                let both = pair("github", "dracula");
+                follow(&s, app, Some(&both)).unwrap();
+                let auto = files();
+                follow_in(&s, app, Some(&both), Some(mode)).unwrap();
+                let now = files();
+                // A theme picked in the app leaves it as it is.
+                follow(&s, app, Some(&pair("nord", "nord"))).unwrap();
+                follow(&s, app, Some(&both)).unwrap();
+                assert!(has(&now), "{}", app.id);
+                follow_in(&s, app, Some(&both), Some(Mode::System)).unwrap();
+                assert!(has(&auto), "{}", app.id);
+                follow(&s, app, None).unwrap();
+                assert_eq!(all(&s.home), had, "{}", app.id);
+                now
+            };
+            assert_ne!(wears(Mode::Light), wears(Mode::Dark), "{}", app.id);
+        }
     }
 
     #[test]
@@ -1476,7 +1564,7 @@ pub mod tests {
         );
         fs::write(&kill, text).unwrap();
         fs::set_permissions(&kill, fs::Permissions::from_mode(0o755)).unwrap();
-        restart(&s, app("gitcomet"), Some(&worn), |program| {
+        restart(&s, app("gitcomet"), Some(&worn), None, |program| {
             fs::write(program.with_extension("opened"), "")
         })
         .unwrap();
@@ -1500,7 +1588,7 @@ pub mod tests {
         let s = computer(folder.path(), &["gitcomet", "kill"]);
         opened(&s);
         opens(&s, 7, "gitcomet");
-        let error = restart(&s, app("gitcomet"), None, |_| panic!("it's open")).unwrap_err();
+        let error = restart(&s, app("gitcomet"), None, None, |_| panic!("it's open")).unwrap_err();
         assert!(error.0.contains("still open"), "{error}");
         // What ended but is still listed doesn't count.
         let stat = s.proc.join("7/stat");
@@ -1509,7 +1597,7 @@ pub mod tests {
             fs::read_to_string(&stat).unwrap().replace(") S", ") Z"),
         )
         .unwrap();
-        assert!(restart(&s, app("gitcomet"), None, |_| Ok(())).is_ok());
+        assert!(restart(&s, app("gitcomet"), None, None, |_| Ok(())).is_ok());
     }
 
     #[test]

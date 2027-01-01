@@ -200,7 +200,13 @@ impl Window {
             act = self.quick_menu(&key, &item, look);
             let corner = pos2(right - 74.0, row.center().y - 20.0);
             let tile = Rect::from_min_size(corner, vec2(70.0, 40.0));
-            look::worn(ui.painter(), tile, app.wears.as_ref(), look);
+            look::worn_in(
+                ui.painter(),
+                tile,
+                app.wears.as_ref(),
+                self.keeper.mode(id),
+                look,
+            );
             right = tile.left() - 14.0;
         }
         let about = if self.keeper.changes(id) {

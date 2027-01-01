@@ -173,6 +173,8 @@ in the sidebar once it does something.
     be accepted. The theme's code goes on the clipboard, for other apps.
   - **Group with** folds out the others, each with the theme it would give. In a group there's
     **Take out of its group** too.
+  - **Auto**, **Light** and **Dark**, for an app the hub themes that has a theme of its. See
+    "One app in light, the others in dark".
   - **See history** is the History tab with only that app's changes.
 - A group's own menu has its theme, **Rename** and **Split up**.
 - **The quick list** changes a theme without leaving the Board or Apps. **Change theme** opens it
@@ -213,6 +215,22 @@ in the sidebar once it does something.
 - Where things are, and the hub's own theme and light or dark, are in
   `$XDG_CONFIG_HOME/themespace/hub.json`.
 - It doesn't say which apps are open, or which are light or dark now: the folder doesn't know.
+
+### One app in light, the others in dark
+
+Decided 2027-01-01.
+
+- An app the hub themes can always be light, or always be dark, whatever the computer and the
+  rest of its group are. **Auto** is what it was before: it goes with the computer, or wears the
+  dark one if it can't tell them apart.
+- It's the app's own, as light and dark is in every app with ThemeSpace inside. So it changes at
+  once, doesn't wait to be accepted, isn't in History, and stays when the theme changes or the app
+  joins or leaves a group.
+- On the Board an app that's always light or dark shows only that half of its theme.
+- The hub keeps it in `hub.json`. VS Code and those made from it keep it in their panel, where
+  someone may also have chosen it, and the hub shows and changes that one.
+- Apps that share their themes themselves choose it in their own panel, so their menu has no such
+  row: the folder doesn't know which they are. Nor does SmartGit, whose own setting says which.
 
 ### The same tabs wherever themes are listed
 

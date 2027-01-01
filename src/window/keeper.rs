@@ -15,13 +15,13 @@ use std::{
 
 use eframe::egui::Context;
 use themespace::{
-    Error,
+    Error, Mode,
     hub::{Board, BoardApp, Pair},
 };
 
 use crate::{
     apps::{APPS, App, Shows, panel},
-    follow::{self, SETTLING, follow, is_behind, is_kept, is_settling, picked_in},
+    follow::{self, SETTLING, follow_in, is_behind, is_kept, is_settling, picked_in},
     picks::Pick,
     system::System,
 };
@@ -33,6 +33,8 @@ type Start = fn(&Path) -> io::Result<()>;
 
 struct Job {
     want: Want,
+    /// Nothing leaves it to what's chosen in the app's panel.
+    mode: Option<Mode>,
     restart: Option<Start>,
     /// The app put it on itself.
     is_on: bool,
@@ -52,6 +54,10 @@ pub struct Keeper {
     done: Receiver<Done>,
     /// What each was last asked to wear.
     asked: BTreeMap<&'static str, Want>,
+    /// Those that are always light or dark. One with a panel has it there.
+    modes: BTreeMap<&'static str, Mode>,
+    /// What was just chosen here for one with a panel.
+    chosen: BTreeMap<&'static str, Mode>,
     /// What's saved for those that wear something that waits.
     saved: BTreeMap<&'static str, Want>,
     /// Those that aren't there yet.
@@ -90,14 +96,21 @@ pub fn known(program: &str) -> Option<&'static App> {
 }
 
 impl Keeper {
-    pub fn new(system: System) -> Self {
+    pub fn new(system: System, modes: &BTreeMap<String, Mode>) -> Self {
         let (say, done) = channel();
+        let modes = APPS.iter().filter_map(|app| {
+            let mode = panel::mode(&system, app).or(modes.get(app.id).copied());
+            Some((app.id, mode?))
+        });
+        let modes = modes.collect();
         Self {
             system,
+            modes,
             workers: BTreeMap::new(),
             say,
             done,
             asked: BTreeMap::new(),
+            chosen: BTreeMap::new(),
             saved: BTreeMap::new(),
             asks: BTreeMap::new(),
             busy: BTreeSet::new(),
@@ -178,6 +191,22 @@ impl Keeper {
         if self.asked.get(app.id) != Some(&want) {
             self.ask(app, want, None);
         }
+    }
+
+    /// Whether an app is always light, always dark or as the computer is.
+    pub fn mode(&self, program: &str) -> Mode {
+        self.modes.get(program).copied().unwrap_or_default()
+    }
+
+    pub fn set_mode(&mut self, program: &str, mode: Mode) {
+        let Some(app) = known(program) else {
+            return;
+        };
+        self.modes.insert(app.id, mode);
+        if app.picks {
+            self.chosen.insert(app.id, mode);
+        }
+        self.again(program);
     }
 
     pub fn again(&mut self, program: &str) {
@@ -270,6 +299,9 @@ impl Keeper {
             let _ = panel::tell(&self.system, app, &others);
             self.told.insert(app.id, others);
         }
+        if let Some(mode) = panel::mode(&self.system, app) {
+            self.modes.insert(app.id, mode);
+        }
         if let Some(mut pair) = follow::picked_in_panel(&self.system, app) {
             self.picks.remove(app.id);
             // The half nobody picked only waited.
@@ -309,6 +341,10 @@ impl Keeper {
 
     fn ask(&mut self, app: &'static App, want: Want, restart: Option<Start>) {
         self.asked.insert(app.id, want.clone());
+        let mode = match app.picks {
+            true => self.chosen.remove(app.id),
+            false => Some(self.mode(app.id)),
+        };
         self.busy.insert(app.id);
         self.picks.remove(app.id);
         let on = self.panels.remove(app.id);
@@ -325,19 +361,25 @@ impl Keeper {
                     // Only the last of several matters, but for a restart.
                     for next in todo.try_iter() {
                         let restart = next.restart.or(job.restart);
-                        job = Job { restart, ..next };
+                        let mode = next.mode.or(job.mode);
+                        job = Job {
+                            restart,
+                            mode,
+                            ..next
+                        };
                     }
                     let Job {
                         want,
+                        mode,
                         restart: start,
                         is_on,
                     } = job;
                     let mut result = match want.as_ref().filter(|_| is_on) {
                         Some(pair) => follow::adopt(&system, app, pair),
-                        None => follow(&system, app, want.as_ref()),
+                        None => follow_in(&system, app, want.as_ref(), mode),
                     };
                     if let Some(start) = start.filter(|_| result.is_ok()) {
-                        result = follow::restart(&system, app, want.as_ref(), start);
+                        result = follow::restart(&system, app, want.as_ref(), mode, start);
                     }
                     let id = app.id;
                     if say.send(Done { id, want, result }).is_err() {
@@ -349,6 +391,7 @@ impl Keeper {
         });
         let _ = worker.0.send(Job {
             want,
+            mode,
             restart,
             is_on,
         });

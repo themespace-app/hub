@@ -48,9 +48,9 @@ fn all(settings: &str) -> Result<Value, Error> {
 }
 
 /// The settings with ThemeSpace's themes on. If they are already, they stay as they are:
-/// someone may have chosen light or dark.
-pub fn choose(settings: &str, mode: &str) -> Result<String, Error> {
-    if picked(settings)?.is_none() {
+/// someone may have chosen light or dark, unless they just chose another in the hub.
+pub fn choose(settings: &str, mode: &str, is_new: bool) -> Result<String, Error> {
+    if !is_new && picked(settings)?.is_none() {
         return Ok(settings.to_owned());
     }
     let one = EACH.iter().find(|(each, _)| mode_name(*each) == mode);

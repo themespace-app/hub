@@ -349,7 +349,8 @@ pub fn warp_again(s: &System) -> Result<(), Error> {
         return Ok(());
     };
     let mut settings = toml(&path)?;
-    settings["appearance"]["themes"]["system_theme"] = value(false);
+    let follows = &mut settings["appearance"]["themes"]["system_theme"];
+    *follows = value(!follows.as_bool().unwrap_or_default());
     let other = settings.to_string();
     write(&path, &other)?;
     thread::sleep(Duration::from_millis(1500));

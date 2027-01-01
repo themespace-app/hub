@@ -7,7 +7,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use themespace::{Appearance, Error, Settings, Theme, hub::Pair};
+use themespace::{Appearance, Error, Mode, Settings, Theme, hub::Pair};
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use super::{App, Change, Code, Plan, code};
@@ -185,7 +185,22 @@ pub fn without(path: &Path, now: &str, after: &str) -> String {
     }
 }
 
-pub(super) fn plan(code: &Code, s: &System, pair: &Pair, temporary: &Path) -> Result<Plan, Error> {
+/// Whether it's light, dark or as the computer is, which someone may have chosen in the panel.
+/// Nothing if it has no panel.
+pub fn mode(s: &System, app: &App) -> Option<Mode> {
+    let text = read(&settings(s, app)?).ok().flatten();
+    let now = text.and_then(|text| serde_json::from_str::<Value>(&text).ok());
+    let mode = now.and_then(|now| serde_json::from_value(now["mode"].clone()).ok());
+    Some(mode.unwrap_or_default())
+}
+
+pub(super) fn plan(
+    code: &Code,
+    s: &System,
+    pair: &Pair,
+    mode: Option<Mode>,
+    temporary: &Path,
+) -> Result<Plan, Error> {
     let file = code.file(s);
     let own = beside(&file).join("settings.json");
     let text = read(&own)?;
@@ -195,8 +210,13 @@ pub(super) fn plan(code: &Code, s: &System, pair: &Pair, temporary: &Path) -> Re
     let kept = kept.filter(Value::is_object);
     let mut now = kept.unwrap_or_else(|| json!({"mode": "system", "changes": {}, "added": []}));
     let [light, dark] = halves(pair);
+    let had = now["mode"].clone();
+    if let Some(mode) = mode {
+        now["mode"] = json!(mode);
+    }
     let is_on = worn_in(&now).is_some_and(|[l, d]| (&l, &d) == (&light, &dark));
-    let mode = now["mode"].as_str().unwrap_or("system").to_owned();
+    let is_on = is_on && now["mode"] == had;
+    let name = now["mode"].as_str().unwrap_or("system").to_owned();
     let content = match text.filter(|_| is_on) {
         Some(text) => text,
         None => {
@@ -245,7 +265,7 @@ pub(super) fn plan(code: &Code, s: &System, pair: &Pair, temporary: &Path) -> Re
     }
     let text = read(&file)?.unwrap_or_default();
     changes.push(Change {
-        content: picks::choose(&text, &mode)?,
+        content: picks::choose(&text, &name, mode.is_some())?,
         path: file,
         why: "Set the color theme to ThemeSpace".to_owned(),
     });

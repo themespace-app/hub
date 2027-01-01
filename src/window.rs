@@ -17,6 +17,7 @@ mod themes;
 mod waiting;
 
 use std::{
+    collections::BTreeMap,
     fs::{self, File, TryLockError},
     io,
     path::{Path, PathBuf},
@@ -167,6 +168,9 @@ struct Saved {
     /// Themes with a star, by ID.
     #[serde(default)]
     favorites: Vec<String>,
+    /// The apps that are always light or always dark.
+    #[serde(default)]
+    modes: BTreeMap<String, Mode>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -224,6 +228,8 @@ enum Act {
     },
     /// Adds a theme to the favorites, or takes it out.
     Star(String),
+    /// Makes an app the hub themes always light, always dark, or as the computer is.
+    Shows(String, Mode),
     /// For one mode, or both.
     Accept(Vec<String>, Option<Appearance>),
     Reject(Vec<String>, Option<Appearance>),
@@ -345,7 +351,7 @@ impl Window {
         });
         let mut window = Self {
             file,
-            keeper: Keeper::new(system.clone()),
+            keeper: Keeper::new(system.clone(), &now.modes),
             account: Account::new(&system, server),
             history: History::open(&system),
             system,
@@ -584,6 +590,14 @@ impl Window {
                 match favorites.iter().position(|starred| *starred == id) {
                     Some(at) => drop(favorites.remove(at)),
                     None => favorites.push(id),
+                }
+                return;
+            }
+            Act::Shows(app, mode) => {
+                self.keeper.set_mode(&app, mode);
+                match mode {
+                    Mode::System => drop(self.now.modes.remove(&app)),
+                    _ => drop(self.now.modes.insert(app, mode)),
                 }
                 return;
             }
