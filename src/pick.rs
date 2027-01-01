@@ -13,6 +13,8 @@ use serde_json::{Map, Value, json};
 use themespace::{
     Appearance, Error, Settings, Theme,
     hub::{Board, BoardApp, Hub, Pair},
+    online::{self, Login, Opened},
+    read_code,
 };
 
 use crate::{
@@ -98,6 +100,42 @@ fn themes(s: &System, worn: Option<&Pair>) -> Vec<Theme> {
     all
 }
 
+/// The public themes with these words in them, and the one they're the code of. Each has its
+/// code as its ID, since anyone may call a theme what they like. The hub's own have theirs.
+pub fn found(s: &System, server: &str, words: &str) -> Result<Vec<Theme>, Error> {
+    let words = words.trim();
+    let coded = match read_code(words) {
+        Some(code) => by_code(s, server, &code)?.map(|theme| (code, theme)),
+        None => None,
+    };
+    let public = online::explore(server, words)?.into_iter();
+    let coded = coded.into_iter().chain(public.map(|f| (f.code, f.theme)));
+    let named = words.to_lowercase();
+    let ours = Theme::all().iter().filter(|theme| {
+        let has = |text: &str| text.to_lowercase().contains(&named);
+        !named.is_empty() && (has(&theme.name) || has(&theme.author))
+    });
+    let mut ids = std::collections::BTreeSet::new();
+    let coded = coded.map(|(id, mut theme)| {
+        theme.id = id;
+        theme
+    });
+    let all = coded.chain(ours.cloned());
+    Ok(all.filter(|theme| ids.insert(theme.id.clone())).collect())
+}
+
+/// The theme a code stands for. A private one opens for the person who signed in.
+fn by_code(s: &System, server: &str, code: &str) -> Result<Option<Theme>, Error> {
+    if let Some(theme) = Theme::by_code(code) {
+        return Ok(Some(theme.clone()));
+    }
+    let login = Login::open(&s.login_file());
+    Ok(match online::by_code(server, code, login.as_ref())? {
+        Opened::Theme(found) => Some(found.theme),
+        Opened::Nothing | Opened::SignInEnded => None,
+    })
+}
+
 /// What a group or an app on its own has on.
 struct Here<'a> {
     app: &'a BoardApp,
@@ -180,12 +218,24 @@ pub fn pick_in(s: &System, hub: &Hub, args: &Args) -> Result<(), Error> {
     };
     let board = hub.board()?;
     let here = here(&board, id)?;
+    if args.online {
+        let words = args.rest.join(" ");
+        list(&here, &found(s, args.server(), &words)?, args);
+        return Ok(());
+    }
     let themes = themes(s, here.app.wears.as_ref());
     let Some(wanted) = args.rest.first() else {
         list(&here, &themes, args);
         return Ok(());
     };
-    let Some(theme) = themes.iter().find(|theme| theme.id == *wanted) else {
+    let theme = match themes.iter().find(|theme| theme.id == *wanted) {
+        Some(theme) => Some(theme.clone()),
+        None => match read_code(wanted) {
+            Some(code) => by_code(s, args.server(), &code)?,
+            None => None,
+        },
+    };
+    let Some(theme) = &theme else {
         return problem(format!("There's no theme called \"{wanted}\"."));
     };
     let mode = match args.mode.as_deref() {

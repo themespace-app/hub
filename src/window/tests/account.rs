@@ -91,6 +91,23 @@ impl Site {
             _ if kept.ended => (401, json!({ "error": "Sign in again." })),
             _ if kept.down => (503, json!({})),
             "GET /api/session" => (200, json!({ "user": { "id": "a", "displayName": "Ada" } })),
+            _ if ask.starts_with("GET /api/themes") => {
+                let theme = mine("nord", "Moss");
+                let one = json!({ "theme": theme, "code": "KQMXHTZR", "access": "public" });
+                let has = ["moss", "themes"].iter().any(|end| ask.ends_with(end));
+                (
+                    200,
+                    json!({ "themes": if has { vec![one] } else { vec![] } }),
+                )
+            }
+            "GET /api/codes/KQMXHTZR" => {
+                let theme = mine("nord", "Moss");
+                (
+                    200,
+                    json!({ "theme": theme, "code": "KQMXHTZR", "access": "public" }),
+                )
+            }
+            _ if ask.starts_with("GET /api/codes") => (404, json!({ "error": "None." })),
             "GET /api/library" => {
                 let items = kept.themes.iter().map(|(_, revision, theme)| {
                     json!({ "kind": "theme", "revision": revision, "item": theme,
@@ -198,6 +215,46 @@ fn until(h: &mut Harness<'_, Window>, text: &str) {
 fn check(h: &mut Harness<'_, Window>) {
     click(h, "Check now");
     until(h, "Checked just now");
+}
+
+#[test]
+fn a_plugin_finds_themes_online_and_puts_one_on_the_whole_group() {
+    let site = Site::new();
+    let desk = Desk::new(&[("Notes", "nord")]).with_ghostty();
+    let mut window = desk.window_of(&site.address);
+    let ctx = egui::Context::default();
+    window.act(&ctx, Act::Add("ghostty"));
+    let with = window.board.apps.iter().find(|app| app.name == "Notes");
+    let with = with.unwrap().program.clone();
+    let app = "ghostty".to_owned();
+    window.act(&ctx, Act::Group { app, with });
+    drop(window);
+    let system = desk.computer(&["ghostty"]);
+    let pick = |words: &str, online: bool| {
+        let args = Args {
+            rest: vec![words.to_owned()],
+            app: Some(vec!["ghostty".to_owned()]),
+            server: Some(site.address.clone()),
+            online,
+            ..Args::default()
+        };
+        pick::pick_in(&system, &Desk::hub(&desk.folder, "Plugin"), &args)
+    };
+    let ids = |words: &str| -> Vec<String> {
+        let found = pick::found(&system, &site.address, words).unwrap();
+        found.into_iter().map(|theme| theme.id).collect()
+    };
+    // Whatever someone calls a theme, it isn't mistaken for the hub's.
+    assert_eq!(ids("moss"), ["KQMXHTZR", "darkmoss"]);
+    assert_eq!(ids("KQMX-HTZR"), ["KQMXHTZR"]);
+    assert!(ids("nord").contains(&"nord".to_owned()));
+    pick("moss", true).unwrap();
+    assert!(pick("AAAABBBB", false).is_err());
+    pick("KQMXHTZR", false).unwrap();
+    let board = Desk::hub(&desk.folder, "Plugin").board().unwrap();
+    let worn = board.apps.iter().filter(|app| app.name != "Hub");
+    let worn: Vec<_> = worn.map(|app| app.wears.as_ref().unwrap().name()).collect();
+    assert_eq!(worn, ["Moss", "Moss"]);
 }
 
 #[test]

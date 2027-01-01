@@ -59,6 +59,8 @@ const HELP: &str = "Put a ThemeSpace theme on the apps you pick.
                                            to group so they change theme together
   themespace pick --app <name>             Themes for an app in the hub
   themespace pick <theme> --app <name>     Put one on it and the rest of its group
+  themespace pick --online [words] --app <name>
+                                           Find more on themespace.app
 
 <theme> is a code such as SHJLK, a starter's name, a .theme.json file, or a
 published theme's name or link from themespace.app.
@@ -118,6 +120,7 @@ struct Args {
     yes: bool,
     json: bool,
     lines: bool,
+    online: bool,
     server: Option<String>,
     help: bool,
     version: bool,
@@ -143,6 +146,7 @@ impl Args {
                 Short('y') | Long("yes") => args.yes = true,
                 Long("json") => args.json = true,
                 Long("lines") => args.lines = true,
+                Long("online") => args.online = true,
                 Long("server") => args.server = Some(parser.value()?.string()?),
                 Short('h') | Long("help") => args.help = true,
                 Short('v') | Long("version") => args.version = true,
