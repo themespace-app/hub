@@ -266,6 +266,57 @@ fn a_plugin_finds_themes_online_and_puts_one_on_the_whole_group() {
 }
 
 #[test]
+fn a_star_or_an_import_in_an_app_is_the_hubs_too() {
+    let site = Site::new();
+    let desk = Desk::new(&[]).with_ghostty();
+    let mut window = desk.window_of(&site.address);
+    let ctx = egui::Context::default();
+    window.act(&ctx, Act::Add("ghostty"));
+    window.act(&ctx, Act::Star("dracula".to_owned()));
+    window.keep();
+    let system = desk.computer(&["ghostty"]);
+    let hub = Desk::hub(&desk.folder, "Plugin");
+    let ask = |words: &str, star: bool| {
+        let args = Args {
+            rest: vec![words.to_owned()],
+            app: Some(vec!["ghostty".to_owned()]),
+            server: Some(site.address.clone()),
+            star,
+            import: !star,
+            ..Args::default()
+        };
+        pick::pick_in(&system, &hub, &args)
+    };
+    ask("nord", true).unwrap();
+    ask("dracula", true).unwrap();
+    assert!(ask("not a code", false).is_err());
+    assert!(ask("AAAABBBB", false).is_err());
+    ask("https://themespace.app/themes/kqmx-htzr?x=1", false).unwrap();
+    // With the hub closed or still, it's there the next time an app asks.
+    let (added, favorites) = pick::own(&system);
+    assert_eq!(added[0].theme.id, "kqmxhtzr");
+    assert_eq!(favorites, ["nord"]);
+    window.hear();
+    assert_eq!(window.now.favorites, ["nord"]);
+    assert_eq!(window.now.settings.added()[0].theme.name, "Moss");
+    assert_eq!(
+        window.now.settings.added()[0].code.as_deref(),
+        Some("KQMXHTZR")
+    );
+    assert!(pick::take_left(&system).is_none());
+    // And an app still finds them where the hub keeps them.
+    let (added, favorites) = pick::own(&system);
+    assert_eq!((added.len(), favorites.len()), (1, 1));
+    // A favorite from online is kept, as its colors are nowhere else.
+    drop(window);
+    std::fs::remove_file(system.config.join("themespace/hub.json")).unwrap();
+    ask("kqmxhtzr", true).unwrap();
+    let window = desk.window_of(&site.address);
+    assert_eq!(window.now.favorites, ["kqmxhtzr"]);
+    assert_eq!(window.now.settings.added().len(), 1);
+}
+
+#[test]
 fn it_asks_for_nothing_until_someone_signs_in() {
     let (desk, site) = (Desk::new(&[("Mail", "nord")]), Site::new());
     let mut h = site.open(&desk);

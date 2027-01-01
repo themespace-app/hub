@@ -11,7 +11,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 use themespace::{
-    Appearance, Error, Settings, Theme,
+    Added, Appearance, Collection, Error, Settings, Theme,
     hub::{Board, BoardApp, Hub, Pair},
     online::{self, Login, Opened},
     read_code,
@@ -68,19 +68,111 @@ pub fn heard(s: &System) -> Option<Note> {
     serde_json::from_str(&text).ok()
 }
 
-/// What the hub's window keeps, which has the person's own themes.
-fn own(s: &System) -> Vec<Theme> {
+/// What someone starred or imported in an app, until the hub has it too. Only the hub's
+/// window writes what it keeps, so a change there and one in an app never undo each other.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Left {
+    pub starred: BTreeMap<String, bool>,
+    pub added: Vec<Added>,
+}
+
+fn left_at(s: &System) -> PathBuf {
+    s.state.join("themespace/hub/kept-in-apps")
+}
+
+fn left(s: &System) -> Left {
+    let text = system::read(&left_at(s)).ok().flatten();
+    let left = text.and_then(|text| serde_json::from_str(&text).ok());
+    left.unwrap_or_default()
+}
+
+/// For the hub to take, later if it can't now.
+pub fn leave(s: &System, left: &Left) -> Result<(), Error> {
+    let text = serde_json::to_string(left).expect("plain JSON");
+    system::write(&left_at(s), &text)
+}
+
+/// Takes what apps left since this was last asked.
+pub fn take_left(s: &System) -> Option<Left> {
+    system::read(&left_at(s)).ok()??;
+    let left = left(s);
+    let _ = system::remove(&left_at(s));
+    Some(left)
+}
+
+/// The person's own themes and favorites: what the hub's window keeps, and what apps left.
+pub fn own(s: &System) -> (Vec<Added>, Vec<String>) {
     #[derive(Deserialize)]
     struct Saved {
         settings: Settings,
+        #[serde(default)]
+        favorites: Vec<String>,
     }
     let text = system::read(&s.config.join("themespace/hub.json"));
     let saved = text.ok().flatten().and_then(|text| {
         let saved: Saved = serde_json::from_str(&text).ok()?;
-        Some(saved.settings.added().to_vec())
+        Some((saved.settings.added().to_vec(), saved.favorites))
     });
-    let added = saved.unwrap_or_default().into_iter();
-    added.map(|added| added.theme).collect()
+    let (mut added, mut favorites) = saved.unwrap_or_default();
+    let left = left(s);
+    added.extend(left.added);
+    favorites.retain(|id| left.starred.get(id) != Some(&false));
+    for (id, is_starred) in left.starred {
+        if is_starred && !favorites.contains(&id) {
+            favorites.push(id);
+        }
+    }
+    (added, favorites)
+}
+
+/// Makes a theme a favorite, or not one any more. One from online is kept with it.
+fn star(s: &System, server: &str, id: &str) -> Result<(), Error> {
+    let (added, favorites) = own(s);
+    let mut left = left(s);
+    let is_known = Theme::all().iter().any(|theme| theme.id == id)
+        || added.iter().any(|added| added.theme.id == id);
+    let is_starred = !favorites.iter().any(|starred| starred == id);
+    if is_starred && !is_known {
+        let found = match read_code(id) {
+            Some(code) => by_code(s, server, &code)?,
+            None => None,
+        };
+        match found {
+            Some(found) => left.added.push(found),
+            None => return problem(format!("There's no theme called \"{id}\".")),
+        }
+    }
+    left.starred.insert(id.to_owned(), is_starred);
+    leave(s, &left)
+}
+
+/// Keeps the themes that codes or links name, and gives them.
+fn import(s: &System, server: &str, text: &str) -> Result<Vec<Theme>, Error> {
+    let words = text.split(|c: char| c.is_whitespace() || c == ',');
+    let codes: Option<Vec<_>> = words
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            let word = word.split(['?', '#']).next().unwrap_or_default();
+            read_code(word.trim_end_matches('/').rsplit('/').next()?)
+        })
+        .collect();
+    let Some(codes) = codes.filter(|codes| !codes.is_empty()) else {
+        return problem("That isn't a theme's code or link.");
+    };
+    let mut left = left(s);
+    let mut found = Vec::new();
+    for code in codes {
+        let Some(one) = by_code(s, server, &code)? else {
+            return problem(format!("No theme you can open has the code {code}."));
+        };
+        found.push(one.theme.clone());
+        if !Theme::all().iter().any(|theme| theme.id == one.theme.id) {
+            left.added.retain(|added| added.theme.id != one.theme.id);
+            left.added.push(one);
+        }
+    }
+    leave(s, &left)?;
+    Ok(found)
 }
 
 /// Those worn now, the person's own, and then every other. The first with an ID counts.
@@ -90,7 +182,7 @@ fn themes(s: &System, worn: Option<&Pair>) -> Vec<Theme> {
     let mut ids = std::collections::BTreeSet::new();
     let every = worn
         .cloned()
-        .chain(own(s))
+        .chain(own(s).0.into_iter().map(|added| added.theme))
         .chain(Theme::all().iter().cloned());
     for theme in every {
         if ids.insert(theme.id.clone()) {
@@ -108,6 +200,7 @@ pub fn found(s: &System, server: &str, words: &str) -> Result<Vec<Theme>, Error>
         Some(code) => by_code(s, server, &code)?,
         None => None,
     };
+    let coded = coded.map(|added| added.theme);
     let public = online::explore(server, words)?.into_iter();
     let coded = coded.into_iter();
     let coded = coded.chain(public.map(|found| named_by(&found.code, found.theme)));
@@ -129,13 +222,21 @@ fn named_by(code: &str, mut theme: Theme) -> Theme {
 }
 
 /// The theme a code stands for. A private one opens for the person who signed in.
-fn by_code(s: &System, server: &str, code: &str) -> Result<Option<Theme>, Error> {
+fn by_code(s: &System, server: &str, code: &str) -> Result<Option<Added>, Error> {
     if let Some(theme) = Theme::by_code(code) {
-        return Ok(Some(theme.clone()));
+        return Ok(Some(Added {
+            theme: theme.clone(),
+            code: None,
+            private: false,
+        }));
     }
     let login = Login::open(&s.login_file());
     Ok(match online::by_code(server, code, login.as_ref())? {
-        Opened::Theme(found) => Some(named_by(code, found.theme)),
+        Opened::Theme(found) => Some(Added {
+            theme: named_by(code, found.theme),
+            code: Some(found.code),
+            private: found.private,
+        }),
         Opened::Nothing | Opened::SignInEnded => None,
     })
 }
@@ -224,18 +325,26 @@ pub fn pick_in(s: &System, hub: &Hub, args: &Args) -> Result<(), Error> {
     let here = here(&board, id)?;
     if args.online {
         let words = args.rest.join(" ");
-        list(&here, &found(s, args.server(), &words)?, args);
+        list(s, &here, &found(s, args.server(), &words)?, args);
         return Ok(());
+    }
+    if args.import {
+        let words = args.rest.join(" ");
+        list(s, &here, &import(s, args.server(), &words)?, args);
+        return Ok(());
+    }
+    if args.star {
+        return star(s, args.server(), &args.rest.join(" "));
     }
     let themes = themes(s, here.app.wears.as_ref());
     let Some(wanted) = args.rest.first() else {
-        list(&here, &themes, args);
+        list(s, &here, &themes, args);
         return Ok(());
     };
     let theme = match themes.iter().find(|theme| theme.id == *wanted) {
         Some(theme) => Some(theme.clone()),
         None => match read_code(wanted) {
-            Some(code) => by_code(s, args.server(), &code)?,
+            Some(code) => by_code(s, args.server(), &code)?.map(|added| added.theme),
             None => None,
         },
     };
@@ -306,7 +415,7 @@ fn shown(theme: &Theme, mode: Appearance) -> Value {
     Value::Object(colors.collect::<Map<_, _>>())
 }
 
-fn list(here: &Here, themes: &[Theme], args: &Args) {
+fn list(s: &System, here: &Here, themes: &[Theme], args: &Args) {
     let worn = |mode| -> Option<&str> {
         let pair = here.app.wears.as_ref()?;
         Some(match mode {
@@ -352,10 +461,13 @@ fn list(here: &Here, themes: &[Theme], args: &Args) {
         }
         return;
     }
+    let (added, favorites) = own(s);
     let all = themes.iter().map(|theme| {
         json!({
             "id": theme.id,
             "name": theme.name,
+            "official": Theme::all().iter().any(|ours| ours.id == theme.id),
+            "mine": added.iter().any(|added| added.theme.id == theme.id),
             "light": shown(theme, Appearance::Light),
             "dark": shown(theme, Appearance::Dark),
         })
@@ -365,10 +477,23 @@ fn list(here: &Here, themes: &[Theme], args: &Args) {
         "others": others(here).collect::<Vec<_>>(),
         "light": light,
         "dark": dark,
+        "favorites": favorites,
+        "collections": collections(args),
         "themes": all.collect::<Vec<_>>(),
     });
     // On one line, as it's only for programs.
     say(all.to_string());
+}
+
+/// What's in each collection, by ID, in the order the hub shows them.
+fn collections(args: &Args) -> Vec<Value> {
+    // A search doesn't need them.
+    let all = (!args.online && !args.import).then(Collection::all);
+    let all = all.into_iter().flatten().map(|one| {
+        let ids: Vec<_> = one.themes.iter().map(|theme| &theme.id).collect();
+        json!({ "name": one.name, "themes": ids })
+    });
+    all.collect()
 }
 
 /// The other apps a pick changes.

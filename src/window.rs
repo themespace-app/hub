@@ -392,6 +392,7 @@ impl Window {
         }
         // It's in the history as from while the hub was closed.
         pick::heard(&window.system);
+        window.take_left();
         window.show_waiting();
         window.keep();
         window.account.heard(&window.now.settings);
@@ -426,8 +427,30 @@ impl Window {
         }
     }
 
+    /// What someone starred or imported in an app is the hub's from now on.
+    fn take_left(&mut self) {
+        let Some(left) = pick::take_left(&self.system) else {
+            return;
+        };
+        let added = left.added.clone();
+        let done = self.change_themes(|settings| settings.insert_all(added));
+        if done.is_none() {
+            let _ = pick::leave(&self.system, &left);
+            return;
+        }
+        let favorites = &mut self.now.favorites;
+        for (id, is_starred) in left.starred {
+            favorites.retain(|starred| *starred != id);
+            if is_starred {
+                favorites.push(id);
+            }
+        }
+        self.keep();
+    }
+
     /// Takes in what apps changed.
     fn hear(&mut self) {
+        self.take_left();
         if self.hub.has_news() {
             self.listen();
         }

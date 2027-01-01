@@ -365,7 +365,10 @@ impl Window {
 
     /// Changes the themes here, for every app that shares them. When it can't,
     /// nothing is changed.
-    fn change_themes<T>(&mut self, change: impl FnOnce(&mut Settings) -> T) -> Option<T> {
+    pub(super) fn change_themes<T>(
+        &mut self,
+        change: impl FnOnce(&mut Settings) -> T,
+    ) -> Option<T> {
         let mut next = self.now.settings.clone();
         let result = change(&mut next);
         if next == self.now.settings {

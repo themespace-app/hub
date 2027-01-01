@@ -1,7 +1,7 @@
 {
   "neovim": {
     "repository": "https://github.com/themespace-app/themespace.nvim",
-    "commit": "5611b0e00bdeb21cdad49d4b19f460b9a3087252",
+    "commit": "b510f8eb51b8bf12ac4b6cd09100d3f1df44dc61",
     "files": [
       "plugin/themespace.lua"
     ]

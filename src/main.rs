@@ -61,6 +61,10 @@ const HELP: &str = "Put a ThemeSpace theme on the apps you pick.
   themespace pick <theme> --app <name>     Put one on it and the rest of its group
   themespace pick --online [words] --app <name>
                                            Find more on themespace.app
+  themespace pick --star <theme> --app <name>
+                                           Make it a favorite, or not any more
+  themespace pick --import <codes> --app <name>
+                                           Keep themes, by their code or link
 
 <theme> is a code such as SHJLK, a starter's name, a .theme.json file, or a
 published theme's name or link from themespace.app.
@@ -121,6 +125,8 @@ struct Args {
     json: bool,
     lines: bool,
     online: bool,
+    star: bool,
+    import: bool,
     server: Option<String>,
     help: bool,
     version: bool,
@@ -147,6 +153,8 @@ impl Args {
                 Long("json") => args.json = true,
                 Long("lines") => args.lines = true,
                 Long("online") => args.online = true,
+                Long("star") => args.star = true,
+                Long("import") => args.import = true,
                 Long("server") => args.server = Some(parser.value()?.string()?),
                 Short('h') | Long("help") => args.help = true,
                 Short('v') | Long("version") => args.version = true,

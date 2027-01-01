@@ -63,19 +63,31 @@ needs nothing else installed, and somebody who never heard of the hub can use it
 - **The newest choice wins.** A pick made in the app on its own stays until the hub gives the app a
   theme after it.
 
-## Online
+## The list
 
-From 2026-12-31: "plugins should work online as well". The themes inside a plugin are only the start.
+From 2026-12-31 and 2027-01-01: "plugins should work online as well", and "make it have like the different
+tabs … like how we've made it in the hub and like the import and all of that". So the list in an app is the
+hub's quick list, as far as that app can draw it. Apps that only have a menu get the tabs as its first rows.
 
-- **Search online** is in every plugin: a key, a command or a row, whichever the app has. It takes part
-  of a theme's or an author's name, or a theme's code. Nothing typed shows
-  the newest people shared.
-- **What comes back is a list like the other**, with the same colors beside each, and a pick there is
-  the same as any: kept, for light or dark too, and there without internet the next time.
-- **With the hub, the hub asks**, so a pick is still for the whole group, and a person who signed in
-  there can open the codes of their own private themes. On its own, a plugin opens only what anyone can.
-- **Nothing is sent until someone searches**, and then only what they typed. Without internet
-  it says so, and the plugin's own themes work as before.
+| Tab | Has |
+| --- | --- |
+| All | Everything in the list. What's worn is first, then favorites, then the person's own |
+| Favorites | What they starred |
+| Mine | What they imported or made, and themes they had already installed in the app |
+| Official | The themes that come with ThemeSpace, whoever made them |
+| Community | What people publish on ThemeSpace, the newest first. The only tab that goes online |
+| Collections | The same as the hub's. One opens to its themes |
+
+- **Search** is for the tab it's used in, and stays when another tab is opened. In Community it asks
+  ThemeSpace, by a theme's or an author's name.
+- **Import** takes a theme's code or its link, or several. They're in Mine from then on, also without
+  internet, until they're removed.
+- **A favorite from Community is kept too**, with its colors.
+- **With the hub, these are the hub's**: its favorites, its own themes and its collections. A star or an import
+  made in the app is the hub's as well, open or not. The hub asks ThemeSpace, so a person who signed in there
+  can import their own private themes. On its own, a plugin opens only what anyone can.
+- **Nothing is sent until someone opens Community or imports**, and then only what they typed. Without internet
+  it says so, and everything else works.
 - **What comes back is never trusted.** An ID is letters, digits and dashes, a name has no control characters, and a
   color is six hexadecimal digits. Anything else is left out, before any of it reaches a file or a
   command.
@@ -84,10 +96,11 @@ From 2026-12-31: "plugins should work online as well". The themes inside a plugi
   ID of a person's theme is its code, as anyone may call one `nord`. ThemeSpace's own keep theirs, so one
   the plugin carries isn't there twice. A plugin finds colors by their names there,
   so one from before a change still can.
-- The hub's are `themespace pick --app <app> --online [words] --json`, or `--lines`. `themespace pick <code>`
-  puts one on.
+- The hub's are `themespace pick --app <app> --online [words] --json`, or `--lines`, and `--star <theme>` and
+  `--import <code>`. `themespace pick <code>` puts one on.
 
-Neovim has it. The others get it once the owner has seen that one.
+Neovim has it. The others get it once the owner has seen that one, and so do the hub, the website and the
+panels for Official and Community.
 
 ## What each does
 
