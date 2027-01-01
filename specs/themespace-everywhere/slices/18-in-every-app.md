@@ -68,19 +68,21 @@ needs nothing else installed, and somebody who never heard of the hub can use it
 From 2026-12-31: "plugins should work online as well". The themes inside a plugin are only the start.
 
 - **Search online** is in every plugin: a key, a command or a row, whichever the app has. It takes part
-  of a theme's or an author's name, or a theme's code. Nothing typed shows the newest.
+  of a theme's or an author's name, or a theme's code. Nothing typed shows
+  the newest people shared.
 - **What comes back is a list like the other**, with the same colors beside each, and a pick there is
   the same as any: kept, for light or dark too, and there without internet the next time.
 - **With the hub, the hub asks**, so a pick is still for the whole group, and a person who signed in
   there can open the codes of their own private themes. On its own, a plugin opens only what anyone can.
 - **Nothing is sent until someone searches**, and then only what they typed. Without internet
   it says so, and the plugin's own themes work as before.
-- **What comes back is never trusted.** An ID is a code, a name has no control characters, and a
+- **What comes back is never trusted.** An ID is letters, digits and dashes, a name has no control characters, and a
   color is six hexadecimal digits. Anything else is left out, before any of it reaches a file or a
   command.
 - ThemeSpace's server works out the colors, with the same `core` that wrote the plugin's own themes, as
-  `GET /api/plugins/<app>/themes?q=`: the file the plugin carries, with the themes found in it. Their
-  IDs are their codes, as anyone may call a theme `nord`. A plugin finds colors by their names there,
+  `GET /api/plugins/<app>/themes?q=`: the file the plugin carries, with the themes found in it. The
+  ID of a person's theme is its code, as anyone may call one `nord`. ThemeSpace's own keep theirs, so one
+  the plugin carries isn't there twice. A plugin finds colors by their names there,
   so one from before a change still can.
 - The hub's are `themespace pick --app <app> --online [words] --json`, or `--lines`. `themespace pick <code>`
   puts one on.

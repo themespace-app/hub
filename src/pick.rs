@@ -105,23 +105,27 @@ fn themes(s: &System, worn: Option<&Pair>) -> Vec<Theme> {
 pub fn found(s: &System, server: &str, words: &str) -> Result<Vec<Theme>, Error> {
     let words = words.trim();
     let coded = match read_code(words) {
-        Some(code) => by_code(s, server, &code)?.map(|theme| (code, theme)),
+        Some(code) => by_code(s, server, &code)?,
         None => None,
     };
     let public = online::explore(server, words)?.into_iter();
-    let coded = coded.into_iter().chain(public.map(|f| (f.code, f.theme)));
+    let coded = coded.into_iter();
+    let coded = coded.chain(public.map(|found| named_by(&found.code, found.theme)));
     let named = words.to_lowercase();
     let ours = Theme::all().iter().filter(|theme| {
         let has = |text: &str| text.to_lowercase().contains(&named);
         !named.is_empty() && (has(&theme.name) || has(&theme.author))
     });
     let mut ids = std::collections::BTreeSet::new();
-    let coded = coded.map(|(id, mut theme)| {
-        theme.id = id;
-        theme
-    });
     let all = coded.chain(ours.cloned());
     Ok(all.filter(|theme| ids.insert(theme.id.clone())).collect())
+}
+
+/// Anyone may call a theme what they like, also what a built-in one is called, so one from
+/// online goes by its code. IDs are in lower case, and a code reads the same either way.
+fn named_by(code: &str, mut theme: Theme) -> Theme {
+    theme.id = code.to_lowercase();
+    theme
 }
 
 /// The theme a code stands for. A private one opens for the person who signed in.
@@ -131,7 +135,7 @@ fn by_code(s: &System, server: &str, code: &str) -> Result<Option<Theme>, Error>
     }
     let login = Login::open(&s.login_file());
     Ok(match online::by_code(server, code, login.as_ref())? {
-        Opened::Theme(found) => Some(found.theme),
+        Opened::Theme(found) => Some(named_by(code, found.theme)),
         Opened::Nothing | Opened::SignInEnded => None,
     })
 }

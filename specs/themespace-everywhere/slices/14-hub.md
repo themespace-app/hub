@@ -173,7 +173,7 @@ in the sidebar once it does something.
     be accepted. The theme's code goes on the clipboard, for other apps.
   - **Group with** folds out the others, each with the theme it would give. In a group there's
     **Take out of its group** too.
-  - **Auto**, **Light** and **Dark**, for an app the hub themes that has a theme of its. See
+  - **Auto**, **Light** and **Dark**, for an app the hub themes that has a theme of its own. See
     "One app in light, the others in dark".
   - **See history** is the History tab with only that app's changes.
 - A group's own menu has its theme, **Rename** and **Split up**.

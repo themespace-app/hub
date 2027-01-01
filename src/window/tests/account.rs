@@ -245,16 +245,24 @@ fn a_plugin_finds_themes_online_and_puts_one_on_the_whole_group() {
         found.into_iter().map(|theme| theme.id).collect()
     };
     // Whatever someone calls a theme, it isn't mistaken for the hub's.
-    assert_eq!(ids("moss"), ["KQMXHTZR", "darkmoss"]);
-    assert_eq!(ids("KQMX-HTZR"), ["KQMXHTZR"]);
+    assert_eq!(ids("moss"), ["kqmxhtzr", "darkmoss"]);
+    assert_eq!(ids("KQMX-HTZR"), ["kqmxhtzr"]);
     assert!(ids("nord").contains(&"nord".to_owned()));
+    // The code of one the hub has isn't a second of it.
+    let nord = themespace::Settings::default()
+        .code("nord")
+        .unwrap()
+        .to_owned();
+    assert_eq!(ids(&nord), ["nord"]);
     pick("moss", true).unwrap();
     assert!(pick("AAAABBBB", false).is_err());
-    pick("KQMXHTZR", false).unwrap();
+    pick("kqmxhtzr", false).unwrap();
     let board = Desk::hub(&desk.folder, "Plugin").board().unwrap();
     let worn = board.apps.iter().filter(|app| app.name != "Hub");
     let worn: Vec<_> = worn.map(|app| app.wears.as_ref().unwrap().name()).collect();
     assert_eq!(worn, ["Moss", "Moss"]);
+    let moss = board.apps.iter().find_map(|app| app.wears.as_ref());
+    assert_eq!(moss.unwrap().dark.id, "kqmxhtzr");
 }
 
 #[test]
