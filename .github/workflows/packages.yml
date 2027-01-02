@@ -50,6 +50,9 @@ jobs:
           curl -fsSL https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64 -o ~/.cache/.cargo-packager/AppImage/AppRun-x86_64
           chmod 755 ~/.cache/.cargo-packager/AppImage/AppRun-x86_64
       - run: cargo packager --release --formats ${{ matrix.formats }}
+      # It only names the kind of Mac it was made on.
+      - if: runner.os == 'macOS'
+        run: for file in packaging/out/*.dmg; do mv "$file" "${file/aarch64/universal}"; done
       - run: ls -la packaging/out
 
       - name: Try it on Linux
@@ -70,7 +73,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           brew install -q bat lazygit starship k9s zellij
-          brew install -q --cask visual-studio-code alacritty || true
+          brew install -q --cask visual-studio-code zed
           hdiutil attach -quiet -mountpoint /tmp/hub packaging/out/*.dmg
           cp -R "/tmp/hub/ThemeSpace Hub.app" /Applications/
           lipo -info "/Applications/ThemeSpace Hub.app/Contents/MacOS/themespace"

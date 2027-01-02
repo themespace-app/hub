@@ -46,7 +46,8 @@ identifier = "app.themespace.hub"
 publisher = "ThemeSpace"
 description = "One theme for all your apps"
 category = "Utility"
-license-file = "LICENSE"
+# Inside it, as `license-file` makes people agree to it before they can install.
+resources = ["LICENSE"]
 before-packaging-command = "bash packaging/build.sh"
 binaries = [{ path = "themespace-hub", main = true }, { path = "themespace" }]
 icons = ["packaging/icon.png", "packaging/icon.ico", "packaging/icon.icns"]
