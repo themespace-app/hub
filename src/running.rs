@@ -174,8 +174,8 @@ fn send(window: &Path, text: &[u8]) -> std::io::Result<()> {
     let mut open = fs::OpenOptions::new();
     open.write(true);
     // Never wait, and never become this program's own terminal.
-    #[cfg(target_os = "linux")]
-    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut open, 0o4000 | 0o400);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::custom_flags(&mut open, libc::O_NONBLOCK | libc::O_NOCTTY);
     std::io::Write::write(&mut open.open(window)?, text).map(drop)
 }
 

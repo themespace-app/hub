@@ -25,7 +25,7 @@ use crate::{
     dconf,
     files::{self, File, Json, map, mode_name},
     jsonc, plugins, running,
-    system::{System, read, variable},
+    system::{Os, System, read, variable},
 };
 
 /// `why` is one line saying what the change does, shown before applying.
@@ -42,7 +42,7 @@ pub struct Command {
 }
 
 /// The one the hub gives an app, in place of any theme's own name.
-pub const HUB: &str = "ThemeSpace hub";
+pub const HUB: &str = "ThemeSpace Hub";
 
 impl Plan {
     /// The first file, which is the theme if it has one of its own.
@@ -86,6 +86,9 @@ pub struct Plan {
 pub struct App {
     pub id: &'static str,
     pub name: &'static str,
+    /// The systems it's offered on: those where its docs say how it's themed, and a theme
+    /// shows when `live` says.
+    pub on: &'static [Os],
     pub found: fn(&System) -> bool,
     /// What starts it, if it has a window.
     pub starts: &'static [&'static str],
@@ -172,11 +175,20 @@ impl Live {
     }
 }
 
+const LINUX: &[Os] = &[Os::Linux];
+const UNIX: &[Os] = &[Os::Linux, Os::Mac];
+const EVERYWHERE: &[Os] = &[Os::Linux, Os::Mac, Os::Windows];
+
 impl App {
+    /// Whether it's on this computer, and can be themed here.
+    pub fn is_here(&self, s: &System) -> bool {
+        self.on.contains(&s.os) && (self.found)(s)
+    }
+
     /// What else the hub should say of it.
-    pub fn notes(&self) -> impl Iterator<Item = &'static str> {
+    pub fn notes(&self, s: &System) -> impl Iterator<Item = &'static str> {
         let also = Some(self.also).filter(|also| !also.is_empty());
-        let inside = plugins::opens(self);
+        let inside = plugins::opens(s, self);
         self.live.says().into_iter().chain(also).chain(inside)
     }
 
@@ -227,6 +239,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "ghostty",
         name: "Ghostty",
+        on: LINUX,
         found: |s| s.which("ghostty").is_some() || s.config.join("ghostty").exists(),
         starts: &["ghostty"],
         icons: &["com.mitchellh.ghostty"],
@@ -239,7 +252,8 @@ pub static APPS: [App; 38] = [
     App {
         id: "vscode",
         name: "VS Code",
-        found: |s| s.which("code").is_some(),
+        on: EVERYWHERE,
+        found: |s| VS_CODE.command(s).is_some(),
         starts: &["code"],
         icons: &["vscode", "com.visualstudio.code"],
         file: |s| VS_CODE.file(s),
@@ -251,14 +265,16 @@ pub static APPS: [App; 38] = [
     App {
         id: "zed",
         name: "Zed",
+        on: EVERYWHERE,
         found: |s| {
-            s.config.join("zed").exists()
+            s.folder("zed").exists()
                 || s.which("zed").is_some()
                 || s.which("zeditor").is_some()
+                || s.window_app("Zed").is_some()
         },
         starts: &["zed", "zeditor"],
         icons: &["dev.zed.Zed", "zed"],
-        file: |s| s.config.join("zed/settings.json"),
+        file: |s| s.folder("zed").join("settings.json"),
         also: "",
         live: Live::new(How::Watches, AtOnce, AtOnce, AtOnce),
         picks: false,
@@ -267,6 +283,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "bat",
         name: "bat",
+        on: EVERYWHERE,
         found: |s| s.which("bat").is_some(),
         starts: &[],
         icons: &[],
@@ -279,6 +296,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "tmux",
         name: "tmux",
+        on: LINUX,
         found: |s| s.which("tmux").is_some(),
         starts: &[],
         icons: &[],
@@ -291,6 +309,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "cursor",
         name: "Cursor",
+        on: EVERYWHERE,
         found: |s| CURSOR.command(s).is_some(),
         starts: &["cursor"],
         icons: &[
@@ -307,7 +326,8 @@ pub static APPS: [App; 38] = [
     App {
         id: "vscodium",
         name: "VSCodium",
-        found: |s| s.which("codium").is_some(),
+        on: EVERYWHERE,
+        found: |s| VSCODIUM.command(s).is_some(),
         starts: &["codium"],
         icons: &["vscodium", "com.vscodium.codium"],
         file: |s| VSCODIUM.file(s),
@@ -319,6 +339,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "kitty",
         name: "kitty",
+        on: LINUX,
         found: |s| s.which("kitty").is_some(),
         starts: &["kitty"],
         icons: &["kitty"],
@@ -331,7 +352,8 @@ pub static APPS: [App; 38] = [
     App {
         id: "alacritty",
         name: "Alacritty",
-        found: |s| s.which("alacritty").is_some(),
+        on: EVERYWHERE,
+        found: |s| s.which("alacritty").is_some() || s.window_app("Alacritty").is_some(),
         starts: &["alacritty"],
         icons: &["Alacritty"],
         file: terminals::alacritty_file,
@@ -343,6 +365,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "foot",
         name: "foot",
+        on: LINUX,
         found: |s| s.which("foot").is_some(),
         starts: &["foot"],
         icons: &["foot"],
@@ -355,7 +378,8 @@ pub static APPS: [App; 38] = [
     App {
         id: "wezterm",
         name: "WezTerm",
-        found: |s| s.which("wezterm").is_some(),
+        on: EVERYWHERE,
+        found: |s| s.which("wezterm").is_some() || s.window_app("WezTerm").is_some(),
         starts: &["wezterm-gui", "wezterm"],
         icons: &["org.wezfurlong.wezterm"],
         file: terminals::wezterm_file,
@@ -367,6 +391,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "zellij",
         name: "Zellij",
+        on: UNIX,
         found: |s| s.which("zellij").is_some(),
         starts: &[],
         icons: &[],
@@ -379,6 +404,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "starship",
         name: "Starship",
+        on: EVERYWHERE,
         found: |s| s.which("starship").is_some(),
         starts: &[],
         icons: &[],
@@ -391,6 +417,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "neovim",
         name: "Neovim",
+        on: LINUX,
         found: |s| s.which("nvim").is_some(),
         starts: &[],
         icons: &["nvim"],
@@ -403,6 +430,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "helix",
         name: "Helix",
+        on: LINUX,
         found: |s| s.which("hx").is_some(),
         starts: &[],
         icons: &["helix"],
@@ -415,6 +443,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "btop",
         name: "btop",
+        on: LINUX,
         found: |s| s.which("btop").is_some(),
         starts: &[],
         icons: &["btop"],
@@ -427,10 +456,11 @@ pub static APPS: [App; 38] = [
     App {
         id: "lazygit",
         name: "Lazygit",
+        on: EVERYWHERE,
         found: |s| s.which("lazygit").is_some(),
         starts: &[],
         icons: &[],
-        file: |s| s.config.join("lazygit/config.yml"),
+        file: |s| s.folder("lazygit").join("config.yml"),
         also: "",
         live: Live::new(How::Watches, OnReturn, OnReturn, OnReturn),
         picks: false,
@@ -439,6 +469,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "rofi",
         name: "Rofi",
+        on: LINUX,
         found: |s| s.which("rofi").is_some(),
         starts: &[],
         icons: &["rofi"],
@@ -451,6 +482,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "warp",
         name: "Warp",
+        on: LINUX,
         found: |s| s.which("warp-terminal").is_some(),
         starts: &["warp-terminal"],
         icons: &["dev.warp.Warp"],
@@ -463,6 +495,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "konsole",
         name: "Konsole",
+        on: LINUX,
         found: |s| s.which("konsole").is_some(),
         starts: &["konsole"],
         icons: &["utilities-terminal", "org.kde.konsole"],
@@ -475,7 +508,12 @@ pub static APPS: [App; 38] = [
     App {
         id: "sublime",
         name: "Sublime Text",
-        found: |s| s.which("subl").is_some() || s.config.join("sublime-text").exists(),
+        on: EVERYWHERE,
+        found: |s| {
+            s.which("subl").is_some()
+                || s.folder("sublime-text").exists()
+                || s.window_app("Sublime Text").is_some()
+        },
         starts: &["subl"],
         icons: &["sublime-text"],
         file: desktop::sublime_file,
@@ -487,6 +525,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "obsidian",
         name: "Obsidian",
+        on: LINUX,
         found: desktop::obsidian_found,
         starts: &["obsidian"],
         icons: &["obsidian", "md.obsidian.Obsidian"],
@@ -499,6 +538,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "vesktop",
         name: "Vesktop",
+        on: LINUX,
         found: desktop::vesktop_found,
         starts: &["vesktop"],
         icons: &["vesktop", "dev.vencord.Vesktop"],
@@ -511,6 +551,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "smartgit",
         name: "SmartGit",
+        on: LINUX,
         found: desktop::smartgit_found,
         starts: &["smartgit"],
         icons: &["smartgit"],
@@ -523,6 +564,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "gitcomet",
         name: "GitComet",
+        on: LINUX,
         found: |s| desktop::gitcomet_file(s).exists(),
         starts: &["gitcomet"],
         icons: &["gitcomet"],
@@ -535,6 +577,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "claude",
         name: "Claude Code",
+        on: EVERYWHERE,
         found: |s| s.which("claude").is_some(),
         starts: &[],
         icons: &["claude-desktop"],
@@ -547,6 +590,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "opencode",
         name: "OpenCode",
+        on: LINUX,
         found: |s| s.which("opencode").is_some(),
         starts: &[],
         icons: &[],
@@ -559,10 +603,11 @@ pub static APPS: [App; 38] = [
     App {
         id: "yazi",
         name: "Yazi",
+        on: EVERYWHERE,
         found: |s| s.which("yazi").is_some(),
         starts: &[],
         icons: &["yazi"],
-        file: |s| s.config.join("yazi/theme.toml"),
+        file: |s| s.folder("yazi").join("theme.toml"),
         also: "",
         live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
         picks: false,
@@ -571,10 +616,11 @@ pub static APPS: [App; 38] = [
     App {
         id: "k9s",
         name: "k9s",
+        on: EVERYWHERE,
         found: |s| s.which("k9s").is_some(),
         starts: &[],
         icons: &[],
-        file: |s| s.config.join("k9s/config.yaml"),
+        file: |s| s.folder("k9s").join("config.yaml"),
         also: DARK_ONLY,
         live: Live::new(How::Watches, Fresh, AtOnce, AtOnce),
         picks: false,
@@ -583,6 +629,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "micro",
         name: "micro",
+        on: EVERYWHERE,
         found: |s| s.which("micro").is_some(),
         starts: &[],
         icons: &["micro"],
@@ -595,6 +642,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "vim",
         name: "Vim",
+        on: UNIX,
         found: |s| s.which("vim").is_some(),
         starts: &[],
         icons: &["gvim"],
@@ -607,10 +655,11 @@ pub static APPS: [App; 38] = [
     App {
         id: "lazydocker",
         name: "lazydocker",
+        on: EVERYWHERE,
         found: |s| s.which("lazydocker").is_some(),
         starts: &[],
         icons: &[],
-        file: |s| s.config.join("lazydocker/config.yml"),
+        file: |s| s.folder("lazydocker").join("config.yml"),
         also: DARK_ONLY,
         live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
         picks: false,
@@ -619,6 +668,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "cava",
         name: "cava",
+        on: LINUX,
         found: |s| s.which("cava").is_some(),
         starts: &[],
         icons: &["cava"],
@@ -631,10 +681,11 @@ pub static APPS: [App; 38] = [
     App {
         id: "gitui",
         name: "GitUI",
+        on: EVERYWHERE,
         found: |s| s.which("gitui").is_some(),
         starts: &[],
         icons: &[],
-        file: |s| s.config.join("gitui/theme.ron"),
+        file: |s| s.folder("gitui").join("theme.ron"),
         also: DARK_ONLY,
         live: Live::new(How::EachRun, Fresh, Fresh, Fresh),
         picks: false,
@@ -643,6 +694,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "eza",
         name: "eza",
+        on: LINUX,
         found: |s| s.which("eza").is_some(),
         starts: &[],
         icons: &[],
@@ -655,6 +707,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "gnome-terminal",
         name: "GNOME Terminal",
+        on: LINUX,
         found: |s| s.which("gnome-terminal").is_some() && s.which("dconf").is_some(),
         starts: &["gnome-terminal"],
         icons: &["org.gnome.Terminal"],
@@ -668,6 +721,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "gnome-text-editor",
         name: "GNOME Text Editor",
+        on: LINUX,
         found: |s| s.which("gnome-text-editor").is_some() && s.which("dconf").is_some(),
         starts: &["gnome-text-editor"],
         icons: &["org.gnome.TextEditor"],
@@ -680,6 +734,7 @@ pub static APPS: [App; 38] = [
     App {
         id: "gedit",
         name: "gedit",
+        on: LINUX,
         found: |s| s.which("gedit").is_some() && s.which("dconf").is_some(),
         starts: &["gedit"],
         icons: &["org.gnome.gedit"],
@@ -802,7 +857,7 @@ fn ghostty(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Erro
 }
 
 fn zed(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
-    let folder = s.config.join("zed");
+    let folder = s.folder("zed");
     let path = folder.join("settings.json");
     let family = files::zed(theme);
     let named = |mode: &str| format!("{} {mode}", theme.name);
@@ -848,6 +903,8 @@ struct Code {
     program: &'static str,
     /// Where its settings are.
     folder: &'static str,
+    /// What it's called where a Mac and Windows have it.
+    installed: [&'static str; 2],
     /// Where its extensions are, at home.
     extensions: &'static str,
 }
@@ -856,18 +913,21 @@ static VS_CODE: Code = Code {
     id: "vscode",
     program: "code",
     folder: "Code",
+    installed: ["Visual Studio Code", "Microsoft VS Code"],
     extensions: ".vscode/extensions",
 };
 static CURSOR: Code = Code {
     id: "cursor",
     program: "cursor",
     folder: "Cursor",
+    installed: ["Cursor", "cursor/resources/app"],
     extensions: ".cursor/extensions",
 };
 static VSCODIUM: Code = Code {
     id: "vscodium",
     program: "codium",
     folder: "VSCodium",
+    installed: ["VSCodium", "VSCodium"],
     extensions: ".vscode-oss/extensions",
 };
 
@@ -899,6 +959,10 @@ impl Code {
     /// The command that installs extensions. Some install Cursor with a script of
     /// that name instead, which only opens a window, whatever it's asked.
     fn command(&self, s: &System) -> Option<PathBuf> {
+        if s.os != Os::Linux {
+            // Few people on a Mac add its command to their own, but it's in the app.
+            return s.which(self.program).or_else(|| self.inside(s));
+        }
         if self.id != CURSOR.id {
             return s.which(self.program);
         }
@@ -918,13 +982,28 @@ impl Code {
         })
     }
 
+    /// The command that came with the app, where it's usually installed.
+    fn inside(&self, s: &System) -> Option<PathBuf> {
+        let [mac, windows] = self.installed;
+        if s.os == Os::Mac {
+            let app = s.window_app(mac)?;
+            let path = app.join("Contents/Resources/app/bin").join(self.program);
+            return path.is_file().then_some(path);
+        }
+        let everyones = ["ProgramFiles", "ProgramW6432"].map(variable);
+        let folders = everyones.into_iter().flatten();
+        let mut folders = [s.local.join("Programs")].into_iter().chain(folders);
+        folders.find_map(|folder| {
+            let path = folder.join(windows).join("bin");
+            let path = path.join(format!("{}.cmd", self.program));
+            path.is_file().then_some(path)
+        })
+    }
+
     fn file(&self, s: &System) -> PathBuf {
-        let folder = if cfg!(target_os = "macos") {
-            s.home.join("Library/Application Support")
-        } else if cfg!(windows) {
-            variable("APPDATA").unwrap_or_else(|| s.home.join("AppData/Roaming"))
-        } else {
-            s.config.clone()
+        let folder = match s.os {
+            Os::Linux => &s.config,
+            Os::Mac | Os::Windows => &s.support,
         };
         folder.join(self.folder).join("User").join("settings.json")
     }
@@ -1036,7 +1115,7 @@ fn vsix(theme: &Theme, extension: files::Extension) -> Vec<u8> {
 
 /// Its folder, and its settings.
 fn bat_files(s: &System) -> (PathBuf, PathBuf) {
-    let folder = variable("BAT_CONFIG_DIR").unwrap_or_else(|| s.config.join("bat"));
+    let folder = variable("BAT_CONFIG_DIR").unwrap_or_else(|| s.folder("bat"));
     let file = variable("BAT_CONFIG_PATH").unwrap_or_else(|| folder.join("config"));
     (folder, file)
 }
@@ -1046,6 +1125,13 @@ fn bat(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
     let program = s
         .which("bat")
         .ok_or_else(|| Error("bat isn't installed.".to_owned()))?;
+    // An older one doesn't know a light and a dark theme, and won't run at all with both.
+    let is_old = version(s, "bat").is_some_and(|version| version < (0, 25));
+    let mode = match darkest(theme, mode)? {
+        _ if !is_old => mode,
+        Appearance::Light => Mode::Light,
+        Appearance::Dark => Mode::Dark,
+    };
     let build = |why: &str| Command {
         run: vec![program.clone(), "cache".into(), "--build".into()],
         why: why.to_owned(),
@@ -1372,6 +1458,186 @@ mod tests {
             let path = &theme["path"].as_str().unwrap()[2..];
             let text = file(&format!("extension/{path}"));
             assert!(serde_json::from_str::<serde_json::Value>(&text).is_ok());
+        }
+    }
+
+    /// A computer with nothing on it but these programs.
+    fn computer(home: &Path, os: Os, programs: &[&str]) -> System {
+        let bin = home.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        for program in programs {
+            let ending = if os == Os::Windows { ".exe" } else { "" };
+            fs::write(bin.join(format!("{program}{ending}")), "").unwrap();
+        }
+        System {
+            os,
+            config: home.join(".config"),
+            support: home.join("support"),
+            local: home.join("local"),
+            windows: vec![home.join("windows")],
+            state: home.join(".local/state"),
+            data: vec![home.join(".local/share")],
+            path: bin.into(),
+            proc: home.join("proc"),
+            terminals: home.join("pts"),
+            home: home.to_owned(),
+        }
+    }
+
+    /// From each app's own docs, or its source where those don't say.
+    #[test]
+    fn an_app_is_changed_where_its_settings_are_on_each_system() {
+        let places = [
+            (
+                "vscode",
+                "support/Code/User/settings.json",
+                "support/Code/User/settings.json",
+            ),
+            (
+                "cursor",
+                "support/Cursor/User/settings.json",
+                "support/Cursor/User/settings.json",
+            ),
+            (
+                "vscodium",
+                "support/VSCodium/User/settings.json",
+                "support/VSCodium/User/settings.json",
+            ),
+            (
+                "zed",
+                ".config/zed/settings.json",
+                "support/Zed/settings.json",
+            ),
+            ("bat", ".config/bat/config", "support/bat/config"),
+            (
+                "alacritty",
+                ".config/alacritty/alacritty.toml",
+                "support/alacritty/alacritty.toml",
+            ),
+            (
+                "wezterm",
+                ".config/wezterm/wezterm.lua",
+                ".config/wezterm/wezterm.lua",
+            ),
+            ("zellij", ".config/zellij/config.kdl", ""),
+            ("starship", ".config/starship.toml", ".config/starship.toml"),
+            (
+                "lazygit",
+                "support/lazygit/config.yml",
+                "local/lazygit/config.yml",
+            ),
+            (
+                "sublime",
+                "support/Sublime Text/Packages/User/Preferences.sublime-settings",
+                "support/Sublime Text/Packages/User/Preferences.sublime-settings",
+            ),
+            ("claude", ".claude/settings.json", ".claude/settings.json"),
+            (
+                "yazi",
+                ".config/yazi/theme.toml",
+                "support/yazi/config/theme.toml",
+            ),
+            ("k9s", "support/k9s/config.yaml", "local/k9s/config.yaml"),
+            (
+                "micro",
+                ".config/micro/settings.json",
+                ".config/micro/settings.json",
+            ),
+            ("vim", ".vimrc", ""),
+            (
+                "lazydocker",
+                "support/jesseduffield/lazydocker/config.yml",
+                "support/lazydocker/config.yml",
+            ),
+            (
+                "gitui",
+                ".config/gitui/theme.ron",
+                "support/gitui/theme.ron",
+            ),
+        ];
+        let theme = &Theme::all()[0];
+        let pair = Pair {
+            light: theme.clone(),
+            dark: theme.clone(),
+        };
+        for os in [Os::Mac, Os::Windows] {
+            for app in &APPS {
+                let place = places.iter().find(|(id, ..)| *id == app.id);
+                let place = place.map_or("", |(_, mac, windows)| match os {
+                    Os::Mac => mac,
+                    _ => windows,
+                });
+                let which = format!("{} on {os:?}", app.id);
+                assert_eq!(app.on.contains(&os), !place.is_empty(), "{which}");
+                if place.is_empty() {
+                    continue;
+                }
+                let home = tempfile::tempdir().unwrap();
+                let s = computer(home.path(), os, &["bat", "code", "cursor", "codium"]);
+                let file = home.path().join(place);
+                assert_eq!((app.file)(&s), file, "{which}");
+                let plan = app.dress(&s, &pair, None, home.path()).unwrap();
+                let mut paths = plan.changes.iter().map(|change| &change.path);
+                assert!(paths.any(|path| *path == file), "{which}");
+                // Nothing where only Linux would look.
+                let is_moved = !file.starts_with(&s.config);
+                for Change { path, .. } in &plan.changes {
+                    assert!(
+                        !(is_moved && path.starts_with(&s.config)),
+                        "{which}: {path:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_app_with_a_window_is_found_by_its_icon() {
+        let app = |id: &str| APPS.iter().find(|app| app.id == id).unwrap();
+        for (os, icon, command) in [
+            (
+                Os::Mac,
+                "Visual Studio Code.app/Contents/Resources/app/bin",
+                "code",
+            ),
+            (
+                Os::Windows,
+                "../local/Programs/Microsoft VS Code/bin",
+                "code.cmd",
+            ),
+        ] {
+            let home = tempfile::tempdir().unwrap();
+            let s = computer(home.path(), os, &["foot"]);
+            for id in ["alacritty", "vscode", "foot"] {
+                assert!(!app(id).is_here(&s), "{id} on {os:?}");
+            }
+            let folder = s.windows[0].join(icon);
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join(command), "").unwrap();
+            assert!(app("vscode").is_here(&s), "{os:?}");
+            let icon = if os == Os::Mac { "app" } else { "lnk" };
+            fs::create_dir_all(s.windows[0].join("Alacritty")).unwrap();
+            fs::write(s.windows[0].join(format!("Alacritty/Alacritty.{icon}")), "").unwrap();
+            assert!(app("alacritty").is_here(&s), "{os:?}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_bat_from_before_it_had_two_themes_gets_one() {
+        let theme = &Theme::all()[0];
+        for (version, has_two) in [("0.24.0", false), ("0.25.0", true)] {
+            let home = tempfile::tempdir().unwrap();
+            let s = computer(home.path(), Os::Linux, &["bat"]);
+            let bat = home.path().join("bin/bat");
+            fs::write(&bat, format!("#!/bin/sh\necho bat {version}\n")).unwrap();
+            let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+            fs::set_permissions(&bat, mode).unwrap();
+            let app = APPS.iter().find(|app| app.id == "bat").unwrap();
+            let plan = (app.plan)(&s, theme, Mode::System, home.path()).unwrap();
+            let settings = &plan.changes.last().unwrap().content;
+            assert_eq!(settings.contains("--theme-light"), has_two, "{settings}");
+            assert!(settings.contains("--theme="));
         }
     }
 

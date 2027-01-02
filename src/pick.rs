@@ -248,7 +248,7 @@ struct Here<'a> {
 fn here<'a>(board: &'a Board, id: &str) -> Result<Here<'a>, Error> {
     let Some(app) = board.app(id).filter(|app| app.by_hub) else {
         let name = crate::apps::name_of(id);
-        return problem(format!("{name} isn't in the ThemeSpace hub."));
+        return problem(format!("{name} isn't in ThemeSpace Hub."));
     };
     Ok(Here {
         item: app.group.clone().unwrap_or_else(|| id.to_owned()),
@@ -300,8 +300,8 @@ pub fn leave_address(s: &System) -> Result<(), Error> {
 }
 
 pub fn pick(s: &System, args: &Args) -> Result<ExitCode, Error> {
-    let folder =
-        Hub::folder().ok_or_else(|| Error("The hub only works on Linux for now.".to_owned()))?;
+    let folder = Hub::folder()
+        .ok_or_else(|| Error("The hub needs a home folder, and there is none here.".to_owned()))?;
     let hub = Hub::new(&folder, "Hub");
     if let Some([id]) = args.app.as_deref()
         && let Err(error) = here(&hub.board()?, id)
@@ -565,7 +565,7 @@ fn collections(args: &Args) -> Vec<Value> {
     all.collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub fn lines_for(s: &System, hub: &Hub, id: &str, tab: &str) -> Vec<String> {
     let board = hub.board().unwrap();
     let here = here(&board, id).unwrap();

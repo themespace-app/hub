@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: true
+          submodules: recursive
       # Windows and fonts for the hub, and a software GPU that its tests draw with.
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libfontconfig-dev mesa-vulkan-drivers tmux bat
       # Ubuntu calls it batcat.
@@ -33,6 +33,28 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: npm ci && npm run typecheck && npm test
         working-directory: cli
+
+  # The other two systems it has to run on. What's Linux's own is only tried on Linux.
+  elsewhere:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ["macos-15", "windows-2025"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: cargo clippy --locked --all-targets -- -D warnings
+        if: success() || failure()
+      - run: cargo test --locked --no-fail-fast
+        if: success() || failure()
 
   copies:
     runs-on: ubuntu-24.04

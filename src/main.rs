@@ -199,18 +199,16 @@ fn start(args: &Args) -> Result<ExitCode, Error> {
     if args.json && matches!(command, "apply" | "undo") && !args.dry_run && !args.yes {
         return problem("--json needs --dry-run or --yes.");
     }
+    let system = System::here()?;
+    let offered = || APPS.iter().filter(|app| app.on.contains(&system.os));
     let named = args.app.iter().flatten();
-    if let Some(unknown) = named
-        .into_iter()
-        .find(|n| !APPS.iter().any(|a| a.id == **n))
-    {
-        let known: Vec<_> = APPS.iter().map(|app| app.id).collect();
+    if let Some(unknown) = named.into_iter().find(|n| !offered().any(|a| a.id == **n)) {
+        let known: Vec<_> = offered().map(|app| app.id).collect();
         return problem(format!(
             "It can't theme \"{unknown}\". It knows: {}.",
             known.join(", ")
         ));
     }
-    let system = System::here()?;
     match command {
         "apply" => return apply::apply(&system, args),
         "login" => return log_in(&system, args),
@@ -238,12 +236,14 @@ struct Listed {
 }
 
 fn apps(system: &System, json: bool) {
-    let list = APPS.each_ref().map(|app| Listed {
+    let offered = APPS.iter().filter(|app| app.on.contains(&system.os));
+    let list = offered.map(|app| Listed {
         id: app.id,
         name: app.name,
-        found: (app.found)(system),
+        found: app.is_here(system),
         wearing: None,
     });
+    let list: Vec<_> = list.collect();
     if json {
         return print(&list[..]);
     }
@@ -255,12 +255,14 @@ fn apps(system: &System, json: bool) {
 
 fn status(system: &System, json: bool) -> Result<(), Error> {
     let mut wearing = applied(system)?;
-    let list = APPS.each_ref().map(|app| Listed {
+    let offered = APPS.iter().filter(|app| app.on.contains(&system.os));
+    let list = offered.map(|app| Listed {
         id: app.id,
         name: app.name,
-        found: (app.found)(system),
+        found: app.is_here(system),
         wearing: wearing.remove(app.id),
     });
+    let list: Vec<_> = list.collect();
     if json {
         print(&list[..]);
         return Ok(());

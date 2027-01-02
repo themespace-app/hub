@@ -41,7 +41,7 @@ use themespace_egui::apply;
 use crate::{
     apps::App,
     pick::{self, Note},
-    system::{self, System},
+    system::{self, Os, System},
 };
 use account::Account;
 use board::Drag;
@@ -61,12 +61,13 @@ const TOAST: Duration = Duration::from_secs(8);
 
 pub fn open(system: System, server: &str) -> Result<(), Error> {
     let Some(folder) = Hub::folder() else {
-        return Err(Error("The hub only works on Linux for now.".to_owned()));
+        return Err(Error(
+            "The hub needs a home folder, and there is none here.".to_owned(),
+        ));
     };
-    if ["DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"]
-        .iter()
-        .all(|name| system::variable(name).is_none())
-    {
+    let is_shown = |name: &&str| system::variable(name).is_some();
+    let screens = ["DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"];
+    if system.os == Os::Linux && !screens.iter().any(is_shown) {
         return Err(Error(
             "The hub is a window, and there's no desktop here to show it.".to_owned(),
         ));
@@ -81,8 +82,9 @@ pub fn open(system: System, server: &str) -> Result<(), Error> {
     let mut watcher = window.hub.clone();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title("ThemeSpace hub")
-            .with_app_id("app.themespace.hub")
+            .with_title("ThemeSpace Hub")
+            // As its entry in the menu is called, which has the icon.
+            .with_app_id("themespace-hub")
             .with_inner_size([1100.0, 750.0])
             .with_min_inner_size([360.0, 420.0]),
         ..Default::default()
@@ -108,8 +110,17 @@ pub fn open(system: System, server: &str) -> Result<(), Error> {
         });
         Ok(Box::new(window) as Box<dyn eframe::App>)
     };
-    eframe::run_native("themespace-hub", options, Box::new(start))
-        .map_err(|error| Error(format!("Couldn't open a window: {error}")))
+    eframe::run_native("themespace-hub", options, Box::new(start)).map_err(|error| {
+        let text = format!("Couldn't open a window: {error}");
+        // Opened from a menu there, nobody sees what it writes.
+        #[cfg(not(target_os = "linux"))]
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title("ThemeSpace Hub")
+            .set_description(&text)
+            .show();
+        Error(text)
+    })
 }
 
 /// The only window of the hub, for as long as this is kept. "Open hub" in an app starts the
@@ -1337,5 +1348,6 @@ impl eframe::App for Window {
     }
 }
 
-#[cfg(test)]
+// Their computer is a pretend Linux one.
+#[cfg(all(test, unix))]
 mod tests;

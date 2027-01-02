@@ -580,6 +580,10 @@ pub mod tests {
             fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
         }
         System {
+            os: crate::system::Os::Linux,
+            support: folder.join("support"),
+            local: folder.join("local"),
+            windows: Vec::new(),
             home: folder.join("home"),
             config: folder.join("home/.config"),
             state: folder.join("home/.local/state"),
@@ -953,7 +957,7 @@ pub mod tests {
         let s = computer(folder.path(), &[]);
         let had = opened(&s);
         for id in ["smartgit", "obsidian", "gitcomet"] {
-            assert!((app(id).found)(&s), "{id}");
+            assert!(app(id).is_here(&s), "{id}");
             follow(&s, app(id), Some(&pair("nord", "dracula"))).unwrap();
         }
         let read = |path: PathBuf| read(&path).unwrap().unwrap();
@@ -961,8 +965,8 @@ pub mod tests {
         let new = read(s.config.join("smartgit/26.1/light-patch.theme"));
         assert!(old == "# mine\n" && new.contains("background1="));
         let vault = s.home.join("Notes/.obsidian");
-        assert!(read(vault.join("appearance.json")).contains("\"cssTheme\": \"ThemeSpace hub\""));
-        assert!(vault.join("themes/ThemeSpace hub/manifest.json").exists());
+        assert!(read(vault.join("appearance.json")).contains("\"cssTheme\": \"ThemeSpace Hub\""));
+        assert!(vault.join("themes/ThemeSpace Hub/manifest.json").exists());
         let session = s.state.join("gitcomet/session.json");
         assert!(read(session.clone()).contains(r#""theme_mode":"themespace_hub_dark""#));
         for id in ["smartgit", "obsidian", "gitcomet"] {
@@ -1337,7 +1341,7 @@ pub mod tests {
         let script = tempfile::tempdir().unwrap();
         let other = computer(script.path(), &["cursor"]);
         fs::remove_dir_all(script.path().join("resources")).unwrap();
-        assert!(!(app("cursor").found)(&other));
+        assert!(!app("cursor").is_here(&other));
         s.path = std::env::join_paths([&other.path, &s.path]).unwrap();
         follow(&s, app("cursor"), Some(&pair("nord", "nord"))).unwrap();
         assert!(folder.path().join("ran").exists());
@@ -1348,7 +1352,7 @@ pub mod tests {
     fn a_cursor_thats_only_in_the_menu_is_found() {
         let folder = tempfile::tempdir().unwrap();
         let mut s = computer(folder.path(), &[]);
-        assert!(!(app("cursor").found)(&s));
+        assert!(!app("cursor").is_here(&s));
         let unpacked = folder.path().join("opt");
         let own = unpacked.join("usr/share/cursor/bin/cursor");
         write(&own, "").unwrap();
@@ -1356,7 +1360,7 @@ pub mod tests {
         let entry = format!("[Desktop Entry]\nExec={}/AppRun %F\n", unpacked.display());
         s.data.push(folder.path().join("share"));
         write(&s.data[1].join("applications/cursor.desktop"), &entry).unwrap();
-        assert!((app("cursor").found)(&s));
+        assert!(app("cursor").is_here(&s));
     }
 
     #[test]
@@ -1367,7 +1371,7 @@ pub mod tests {
         let text = r#"{"autoUpdate":true}"#;
         write(&own.join("settings/settings.json"), text).unwrap();
         let had = all(&s.home);
-        assert!((app("vesktop").found)(&s));
+        assert!(app("vesktop").is_here(&s));
         follow(&s, app("vesktop"), Some(&pair("nord", "dracula"))).unwrap();
         let settings = read(&own.join("settings/settings.json")).unwrap().unwrap();
         assert!(settings.contains("enabledThemes"));
@@ -1613,7 +1617,7 @@ pub mod tests {
         follow(&s, app("obsidian"), Some(&pair("nord", "nord"))).unwrap();
         let theme = s
             .home
-            .join("Notes/.obsidian/themes/ThemeSpace hub/theme.css");
+            .join("Notes/.obsidian/themes/ThemeSpace Hub/theme.css");
         assert!(fs::metadata(theme).unwrap().modified().unwrap() > since);
     }
 

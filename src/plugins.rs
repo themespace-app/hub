@@ -9,7 +9,7 @@ use toml_edit::{ArrayOfTables, DocumentMut, InlineTable, Item, Table, Value, val
 
 use crate::{
     apps::{App, Change, Plan, desktop::vaults, ended},
-    system::{System, read},
+    system::{Os, System, read},
 };
 
 static ZELLIJ_PLUGIN: &[u8] = include_bytes!("../plugins/zellij/themespace.wasm");
@@ -53,8 +53,12 @@ const ZELLIJ: &str = r#"    shared_except "locked" {
     }
 "#;
 
-/// How someone opens it there, for the apps that have one.
-pub fn opens(app: &App) -> Option<&'static str> {
+/// How someone opens it there, for the apps that have one. Not on Windows, whose paths aren't
+/// [`plain`], so they aren't put in there.
+pub fn opens(s: &System, app: &App) -> Option<&'static str> {
+    if s.os == Os::Windows {
+        return None;
+    }
     Some(match app.id {
         "neovim" | "vim" => "Adds :ThemeSpace, which changes the whole group.",
         "sublime" => "Adds ThemeSpace to its command palette, which changes the whole group.",
@@ -103,7 +107,7 @@ fn is_theirs(s: &System, app: &App) -> bool {
             s.config.join("rofi/scripts/themespace").is_symlink() || has("rofi/scripts/alone.sh")
         }
         "sublime" => {
-            let packages = s.config.join("sublime-text/Packages").read_dir();
+            let packages = s.folder("sublime-text").join("Packages").read_dir();
             let mut packages = packages.into_iter().flatten().flatten();
             packages.any(|package| package.path().join("themespace_alone.py").exists())
         }
@@ -119,6 +123,9 @@ fn is_theirs(s: &System, app: &App) -> bool {
 /// Puts the plugin in with an app's theme. Each file is as it is in the plugin's own
 /// repository, and finds this program itself.
 pub fn add(s: &System, app: &App, plan: &mut Plan) {
+    if s.os == Os::Windows {
+        return;
+    }
     let Some(program) = program().filter(|_| !is_theirs(s, app)) else {
         return;
     };
@@ -139,7 +146,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
             )]
         }
         "sublime" => {
-            let folder = config("sublime-text/Packages/ThemeSpace");
+            let folder = s.folder("sublime-text").join("Packages/ThemeSpace");
             vec![
                 (
                     folder.join(".python-version"),
@@ -487,7 +494,8 @@ fn obsidian_on(list: Option<&str>) -> Option<String> {
     serde_json::to_string_pretty(&on).ok()
 }
 
-#[cfg(test)]
+// Their computer is a pretend Linux one.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::follow::tests::computer;

@@ -121,7 +121,7 @@ pub fn opencode(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan,
 }
 
 pub fn yazi(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
-    let folder = s.config.join("yazi");
+    let folder = s.folder("yazi");
     let slug = slugify(&theme.name);
     let mut made = Vec::new();
     let mut settings = toml(&folder.join("theme.toml"))?;
@@ -151,7 +151,7 @@ pub fn yazi(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
 /// `reactive` is its own setting for reading its skin again when that changes.
 pub fn k9s(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
     let c = dark_colors(theme, mode)?;
-    let folder = s.config.join("k9s");
+    let folder = s.folder("k9s");
     let path = folder.join("config.yaml");
     let text = read(&path)?.unwrap_or_default();
     let ours = format!("  ui:\n    skin: \"{ALWAYS}\"\n    reactive: true\n");
@@ -313,7 +313,7 @@ pub fn vim(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Erro
 
 pub fn lazydocker(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
     let c = dark_colors(theme, mode)?;
-    let path = s.config.join("lazydocker/config.yml");
+    let path = s.folder("lazydocker").join("config.yml");
     let text = read(&path)?.unwrap_or_default();
     let ours = format!(
         "  theme:\n    activeBorderColor:\n      - \"{}\"\n      - bold\n    inactiveBorderColor:\n      - \"{}\"\n    selectedLineBgColor:\n      - \"{}\"\n    optionsTextColor:\n      - \"{}\"\n",
@@ -351,7 +351,7 @@ pub fn cava(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Err
 pub fn gitui(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
     let shown = darkest(theme, mode)?;
     let c = colors(theme, mode, shown)?;
-    let folder = s.config.join("gitui");
+    let folder = s.folder("gitui");
     let path = folder.join("theme.ron");
     let text = read(&path)?.unwrap_or_default();
     let own = text.lines().map(str::trim);
@@ -544,7 +544,8 @@ pub fn eza(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Erro
     Ok(plan(theme, Vec::new(), (eza_file(s), text)))
 }
 
-#[cfg(test)]
+// Their computer is a pretend Linux one.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

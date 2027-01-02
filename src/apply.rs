@@ -173,7 +173,7 @@ pub fn apply(system: &System, args: &Args) -> Result<ExitCode, Error> {
 
 /// The apps someone named, or picks now.
 fn pick(system: &System, args: &Args, theme: &str) -> Result<Vec<String>, Error> {
-    let here = APPS.iter().filter(|app| (app.found)(system));
+    let here = APPS.iter().filter(|app| app.is_here(system));
     let found: Vec<_> = here.map(|app| app.id).collect();
     let nothing = "None of the apps it can theme are here.";
     let chosen = match choose_apps(&choose::Asked {

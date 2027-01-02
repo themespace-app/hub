@@ -41,6 +41,8 @@ leaves something runnable and its tests green before the next starts.
 - [x] 16 The CLI in Rust, one program with the hub to come — `slices/16-rust-cli.md`
 - [ ] 17 ThemeSpace inside VS Code — `slices/17-vscode-extension.md`
 - [ ] 19 Each part in its own repository — `slices/19-repositories.md`
+- [ ] 20 The hub installs on Linux, macOS and Windows — `slices/20-installers.md`. Linux's
+  packages are built; macOS and Windows come next.
 
 Update this section (status, pickup point, ticks) before you end a pass.
 
