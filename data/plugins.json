@@ -29,14 +29,14 @@
   },
   "micro": {
     "repository": "https://github.com/themespace-app/micro-themespace",
-    "commit": "951a5e8b7c381cffa83628dd6c4ae26bdab129fb",
+    "commit": "3eb3be78796c381c5a401743ec4df53788f5d5f9",
     "files": [
       "themespace.lua"
     ]
   },
   "yazi": {
     "repository": "https://github.com/themespace-app/themespace.yazi",
-    "commit": "a83a3eca71fe9aea5f19b43ae50522bef6600aa4",
+    "commit": "faff2f51da16c7b77e9ca9cbb32d2ef2532f5f91",
     "files": [
       "main.lua"
     ]
@@ -50,7 +50,7 @@
   },
   "wezterm": {
     "repository": "https://github.com/themespace-app/themespace.wezterm",
-    "commit": "b5ee6e3bcdb92c72dbb1075ee0ff5968d5ee8814",
+    "commit": "5132e79d396da66fd6d52b117539e6dfe41cf622",
     "files": [
       "plugin/themespace-list.lua"
     ]
