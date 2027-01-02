@@ -65,6 +65,9 @@ const HELP: &str = "Put a ThemeSpace theme on the apps you pick.
                                            Make it a favorite, or not any more
   themespace pick --import <codes> --app <name>
                                            Keep themes, by their code or link
+  themespace pick --tab <name> --app <name>
+                                           Only one tab's themes, or a collection's
+  themespace pick --tabs --app <name>      The names of the tabs and collections
 
 <theme> is a code such as SHJLK, a starter's name, a .theme.json file, or a
 published theme's name or link from themespace.app.

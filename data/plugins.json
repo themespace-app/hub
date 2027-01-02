@@ -1,7 +1,7 @@
 {
   "neovim": {
     "repository": "https://github.com/themespace-app/themespace.nvim",
-    "commit": "b510f8eb51b8bf12ac4b6cd09100d3f1df44dc61",
+    "commit": "949cacff83810b0591114b9dd457920d44dadf7d",
     "files": [
       "plugin/themespace.lua"
     ]
@@ -43,7 +43,7 @@
   },
   "kitty": {
     "repository": "https://github.com/themespace-app/kitty-themespace",
-    "commit": "21c78651e33ca57a6ec9344db45d1d68ea917e4a",
+    "commit": "226ea1279623d355af9dd25887cfcf62940373c0",
     "files": [
       "themespace.py"
     ]
@@ -57,7 +57,7 @@
   },
   "sublime": {
     "repository": "https://github.com/themespace-app/sublime-themespace",
-    "commit": "2b9224bfb15dc64e48125edceec28a6f519b9773",
+    "commit": "67e1bf6603c5d372abe5bd5bb1b10d9b63539ea4",
     "files": [
       "themespace.py",
       "ThemeSpace.sublime-commands",
