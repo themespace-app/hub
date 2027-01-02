@@ -1042,7 +1042,9 @@ pub mod tests {
                     continue;
                 }
                 let text = match app.id {
-                    "lazygit" => text.replace("{{.", "").replace("{{ .", ""),
+                    "lazygit" => ["{{.", "{{ .", "{{ if .", "{{ end }}"]
+                        .iter()
+                        .fold(text, |text, own| text.replace(own, "")),
                     _ => text,
                 };
                 assert!(!text.contains("{{"), "{}", path.display());

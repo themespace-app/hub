@@ -21,17 +21,27 @@ pub const ALIAS: &str = "command-alias[97]";
 const PART: &str = "@PART@";
 const KITTY_KEY: &str = "map ctrl+shift+p>t kitten themespace.py\n";
 const LAZYGIT: &str = r#"  - key: "<alt+t>"
-    context: global
-    description: ThemeSpace
-    command: '"@PROGRAM@" pick {{.Form.Theme | quote}} --app lazygit'
-    prompts:
-      - type: menuFromCommand
-        title: ThemeSpace, for the whole group
-        key: Theme
-        command: '"@PROGRAM@" pick --app lazygit --lines'
-        filter: '^(?P<id>[^\t]+)\t(?P<name>[^\t]+)\t(both|light|dark)\t'
-        valueFormat: "{{ .id }}"
-        labelFormat: "{{ .name }}"
+    description: ThemeSpace, for the whole group
+    commandMenu:
+"#;
+/// One of what's in there. Its themes are the last thing it asks.
+const LAZYGIT_MENU: &str = r#"      - key: "@KEY@"
+        description: @NAME@
+        command: '"@PROGRAM@" pick @DOES@{{.Form.Theme | quote}} --app lazygit'
+        prompts:
+@ASKS@          - type: menuFromCommand
+            title: "@TITLE@"
+            key: Theme
+            command: '"@PROGRAM@" pick --lines --app lazygit @LIST@'
+            filter: '^(?P<id>[^\t]+)\t(?P<name>[^\t]+)\t(both|light|dark)(\t[^\t]*){3}(\t[^\tf]*(?P<star>f?))?'
+            valueFormat: "{{ .id }}"
+            labelFormat: "{{ .name }}{{ if .star }}  ★{{ end }}"
+"#;
+/// This has no shell of its own, and the collections are after the five tabs.
+const LAZYGIT_COLLECTIONS: &str = r#"          - type: menuFromCommand
+            title: Collections
+            key: Collection
+            command: 'sh -c ''"@PROGRAM@" pick --tabs --app lazygit | tail -n +6'''
 "#;
 const ZELLIJ: &str = r#"    shared_except "locked" {
         bind "Alt t" {
@@ -224,7 +234,7 @@ pub fn add(s: &System, app: &App, plan: &mut Plan) {
             files
         }
         "lazygit" => {
-            let part = LAZYGIT.replace("@PROGRAM@", &program);
+            let part = lazygit_menus().replace("@PROGRAM@", &program);
             if let Some(settings) = plan.changes.last_mut()
                 && let Some(text) = with_part(&settings.content, "#", &part, in_lazygit)
             {
@@ -317,6 +327,39 @@ fn with_part(
     let rest: String = text.split_inclusive('\n').filter(is_theirs).collect();
     let part = format!("{start}\n{part}{end}\n");
     place(&rest).map(|text| text.replacen(PART, &part, 1))
+}
+
+/// What Lazygit's key opens. Its menus can't go back a step, so each tab is one of its own.
+fn lazygit_menus() -> String {
+    let menu = |key: &str, name: &str, does: &str, asks: &str, title: &str, list: &str| {
+        LAZYGIT_MENU
+            .replace("@KEY@", key)
+            .replace("@NAME@", name)
+            .replace("@DOES@", does)
+            .replace("@ASKS@", asks)
+            .replace("@TITLE@", title)
+            .replace("@LIST@", list)
+    };
+    let typed = |title: &str| {
+        format!("          - type: input\n            title: {title}\n            key: Words\n")
+    };
+    let mut all = LAZYGIT.to_owned();
+    let tabs = ["All", "Favorites", "Mine", "Official", "Community"];
+    for (i, tab) in tabs.into_iter().enumerate() {
+        let list = format!("--tab {tab}");
+        all += &menu(&(i + 1).to_string(), tab, "", "", tab, &list);
+    }
+    let (asks, name) = (LAZYGIT_COLLECTIONS, "{{.Form.Collection}}");
+    let list = "--tab {{.Form.Collection | quote}}";
+    all += &menu("6", "Collections", "", asks, name, list);
+    let asks = typed("A theme's or an author's name");
+    let list = "--online -- {{.Form.Words | quote}}";
+    all += &menu("/", "Search Community", "", &asks, "Community", list);
+    let asks = typed("A theme's code or link, or several");
+    let list = "--import -- {{.Form.Words | quote}}";
+    all += &menu("i", "Import", "", &asks, "Imported", list);
+    let name = "Add to Favorites or take out";
+    all + &menu("f", name, "--star ", "", name, "--tab All")
 }
 
 /// Among its own commands, if they're a list in lines of their own.

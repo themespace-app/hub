@@ -4,43 +4,224 @@
 # needed. The hub installs this file alone; alone.sh is what works without it.
 alone=$(dirname "$(readlink -f "$0")")/alone.sh
 program=$(cat "${XDG_DATA_HOME:-$HOME/.local/share}/themespace/program" 2>/dev/null)
+state=${XDG_STATE_HOME:-$HOME/.local/state}/themespace
 
 # Asks the hub, or does without: 3 is that it doesn't have Rofi, and the others that it's gone.
+# What someone typed is in $typed, and comes after `--`, so it's never read as an option.
+unset typed
 ask() {
   code=127
   if [ -n "$program" ]; then
-    said=$("$program" pick "$@" --app rofi 2>&1)
+    said=$("$program" pick "$@" --app rofi ${typed+-- "$typed"} 2>&1)
     code=$?
   fi
-  case $code in 3 | 126 | 127) [ -x "$alone" ] && { said=$("$alone" "$@" 2>&1); code=$?; } ;; 0) hub=1 ;; esac
+  case $code in 3 | 126 | 127) [ -x "$alone" ] && { said=$("$alone" "$@" ${typed+-- "$typed"} 2>&1); code=$?; } ;; 0) hub=1 ;; esac
   [ -n "$said" ] || [ "$code" = 0 ] || said="Rofi isn't in the hub any more."
   return "$code"
 }
 
-if [ -n "$ROFI_INFO" ]; then
-  {
-    # One that Rofi had is only for Rofi.
+# Rofi runs this again at each step, and gives back what it kept for it: the tab, light, dark or
+# both, the file with what came from online, the collection that's open, and the words looked for.
+tab=All mode=both answer= inside= words= note=
+[ -z "$ROFI_DATA" ] || IFS='|' read -r tab mode answer inside words <<END
+$ROFI_DATA
+END
+
+# Asks ThemeSpace in its own time, as Rofi is stuck for as long as this runs.
+online() {
+  mkdir -p "$state"
+  answer=$state/rofi-answer.$$
+  { ask "$@"; printf '%s\n%s\n' "$code" "$said" >"$answer.new" && mv "$answer.new" "$answer"; } </dev/null >/dev/null 2>&1 &
+  unset typed
+}
+# For two seconds, and then again when someone asks.
+arrived() {
+  for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    [ ! -f "$answer" ] || return 0
+    sleep 0.1
+  done
+  return 1
+}
+go() { tab=$1 answer= inside=; }
+community() { go Community; typed=$words; online --online --lines; }
+
+case ${ROFI_RETV:-${ROFI_INFO:+1}} in
+  '' | 0) rm -f "$state"/rofi-answer.* ;;
+  1)
     case $ROFI_INFO in
-      own | own:*) "$alone" "$ROFI_INFO" ;;
-      *) ask "$ROFI_INFO" && [ -n "$hub" ] && [ -x "$alone" ] && "$alone" forget ;;
+      :wait) ;;
+      :again) community ;;
+      :import) go Import ;;
+      :back) [ "$tab" = Collections ] || tab=Mine; go "$tab" ;;
+      :in*) inside=${ROFI_INFO#:in} ;;
+      *)
+        {
+          # One that Rofi had is only for Rofi.
+          case $ROFI_INFO in
+            own | own:*) "$alone" "$ROFI_INFO" ;;
+            *)
+              if [ "$mode" = both ]; then ask "$ROFI_INFO"; else ask "$ROFI_INFO" --mode "$mode"; fi
+              [ "$code" = 0 ] && [ -n "$hub" ] && [ -x "$alone" ] && "$alone" forget
+              ;;
+          esac
+        } >/dev/null 2>&1 &
+        exit
+        ;;
     esac
-  } >/dev/null 2>&1 &
-  exit
+    ;;
+  2)
+    words=$(printf '%s' "$1" | tr -d '\000-\037\177')
+    case $tab in
+      Import) typed=$words words=; online --import --lines ;;
+      Community) community ;;
+    esac
+    ;;
+  10) go All ;;
+  11) go Favorites ;;
+  12) go Mine ;;
+  13) go Official ;;
+  14) community ;;
+  15) go Collections ;;
+  16)
+    at=$ROFI_INFO
+    case $at in
+      '' | :*) ;;
+      own*) note="Only ThemeSpace's themes can be favorites." ;;
+      *) ask --star "$at" || note=$said ;;
+    esac
+    ;;
+  17) go Import ;;
+  18)
+    # The hub takes them out itself.
+    case $ROFI_INFO in '' | :* | own*) ;; *) [ -x "$alone" ] && "$alone" --remove "$ROFI_INFO" >/dev/null 2>&1 ;; esac
+    ;;
+  19) case $mode in both) mode=light ;; light) mode=dark ;; *) mode=both ;; esac ;;
+esac
+
+# What came back: `wait` is that nothing did yet, `failed` is why it couldn't.
+came=
+if [ -n "$answer" ]; then
+  if arrived; then
+    came=here
+    [ "$(head -n 1 "$answer")" = 0 ] || came=failed
+  else came=wait; fi
+  if [ "$tab" = Import ] && [ "$came" = here ]; then
+    # What comes with ThemeSpace isn't in Mine.
+    at=$(tail -n 1 "$answer" | cut -f 1)
+    case $(tail -n 1 "$answer" | cut -f 7) in *o*) tab=Official ;; *) tab=Mine ;; esac
+    came= answer=
+  fi
+  [ "$came" != failed ] || note=$(tail -n +2 "$answer" | tr '\n' ' ')
 fi
-printf '\0prompt\037Theme\n\0no-custom\037true\n\0markup-rows\037true\n'
+if [ "$came" = here ]; then set -- "$answer"; else set --; fi
+
+hub=
 if ! ask --lines; then
-  printf '\0message\037%s\n' "$(printf '%s' "$said" | tr '\n' ' ' | sed 's/&/\&amp;/g; s/</\&lt;/g')"
+  printf '\0prompt\037Theme\n\0no-custom\037true\n\0message\037%s\n' "$(printf '%s' "$said" | tr '\n' ' ' | sed 's/&/\&amp;/g; s/</\&lt;/g')"
   exit
 fi
+all=$said
 # Some awks can't write the zero that Rofi wants.
 {
-  printf '%s\n' "$said"
+  printf '%s\n' "$all"
   # The hub doesn't know those.
   [ -n "$hub" ] && [ -x "$alone" ] && "$alone" --installed
-} | awk -F '\t' '
-  NR == 1 { light = $1; dark = $2; if ($3 != "") printf "\001message\037Also changes %s\n", $3; next }
-  { gsub(/&/, "\\&amp;", $2); gsub(/</, "\\&lt;", $2)
-    on = ($1 == light || $1 == dark) ? "  ●" : ""
-    if ($4 == "") look = "<span alpha=\"40%\">" ($1 == "own" ? "      " : "Rofi  ") "</span>"
-    else look = "<span foreground=\"" $4 "\">██</span><span foreground=\"" $5 "\">██</span><span foreground=\"" $6 "\">██</span>"
-    printf "%s  %s%s\001info\037%s\037meta\037%s\n", look, $2, on, $1, $2 }' | tr '\001' '\0'
+} | LC_ALL=C TAB=$tab MODE=$mode ANSWER=$answer INSIDE=$inside WORDS=$words NOTE=$note AT=$at CAME=$came HUB=$hub awk -F '\t' '
+  function safe(text) { gsub(/&/, "\\&amp;", text); gsub(/</, "\\&lt;", text); gsub(/>/, "\\&gt;", text); return text }
+  # No longer than 60, which a letter can be several bytes of.
+  function short(text,   i, count) {
+    for (i = 1; i <= length(text); i++) if (substr(text, i, 1) !~ /[\200-\277]/ && ++count > 60) return substr(text, 1, i - 1) "…"
+    return text
+  }
+  # Names come from people, and go in markup and in commands.
+  function is_theme() {
+    return $1 ~ /^own(:|$)/ || ($1 ~ /^[A-Za-z0-9][A-Za-z0-9-]*$/ && $4 ~ /^#[0-9A-Fa-f]+$/ && $5 ~ /^#[0-9A-Fa-f]+$/ && $6 ~ /^#[0-9A-Fa-f]+$/)
+  }
+  function row(text, info, more) { rows[++shown] = text "\001info\037" info more; if (info == at) selected = shown - 1 }
+  function theme(i,   look, marks) {
+    if (color[i] == "") look = "<span alpha=\"40%\">" (id[i] == "own" ? "      " : "Rofi  ") "</span>"
+    else look = "<span foreground=\"" color[i] "\">██</span><span foreground=\"" front[i] "\">██</span><span foreground=\"" accent[i] "\">██</span>"
+    marks = (worn[i] ? "  ●" : "") (what[i] ~ /f/ ? "  ★" : "")
+    row(look "  " safe(name[i]) marks, id[i], "\037meta\037" id[i])
+  }
+  # Where it goes in the list: what is worn, favorites, their own, ours, those Rofi came with, and the way back.
+  function place(i) { return id[i] == "own" ? 5 : worn[i] ? 0 : what[i] ~ /f/ ? 1 : what[i] ~ /m/ ? 2 : id[i] ~ /^own:/ ? 4 : 3 }
+  function belongs(i) {
+    if (mode != "both" && has[i] != mode && (has[i] != "both" || color[i] == "")) return 0
+    if (id[i] == "own") return tab == "All"
+    if (tab == "All") return 1
+    if (tab == "Favorites") return what[i] ~ /f/
+    if (tab == "Mine") return what[i] ~ /m/ || id[i] ~ /^own:/
+    if (tab == "Official") return what[i] ~ /o/
+    return tab == "Collections" && index("|" inside[i] "|", "|" open "|")
+  }
+  function pill(text) { return "<span background=\"" back "\" foreground=\"" text_on "\"> " text " </span>" }
+  BEGIN {
+    tab = ENVIRON["TAB"]; mode = ENVIRON["MODE"]; open = ENVIRON["INSIDE"]; came = ENVIRON["CAME"]; at = ENVIRON["AT"]
+    note = ENVIRON["NOTE"]; words = ENVIRON["WORDS"]
+  }
+  FNR == NR && FNR == 1 { light = $1; dark = $2; others = $3; tabs = NF > 3; collections = split($4, collection, "|"); next }
+  FNR == NR || FNR > 2 {
+    if (!is_theme()) next
+    # What is starred is only sure in the first list. Official has what comes with ThemeSpace.
+    if (FNR != NR) { if ($7 ~ /o/) next; if ($1 in known) { online[++found] = known[$1]; next } $7 = "" }
+    if ($1 in known) next
+    known[$1] = ++count
+    id[count] = $1; name[count] = short($2); has[count] = $3; color[count] = $4; front[count] = $5; accent[count] = $6; what[count] = $7; inside[count] = $8
+    worn[count] = $1 == light || $1 == dark
+    if (FNR != NR) online[++found] = count
+    else { ours = count; if ($1 != "own") total++ }
+  }
+  END {
+    # The tab that is open is filled with what is worn, or else with a gray that reads on any.
+    back = "#5b6472"; text_on = "#ffffff"
+    for (i = ours; i > 0; i--) if (worn[i] && color[i] != "") { back = accent[i]; text_on = color[i] }
+    if (!tabs) tab = "All"
+    if (came == "wait") row("Show what it found", ":wait", "\037permanent\037true")
+    else if (tab == "Import") row("←  Back", ":back")
+    else if (tab == "Community") {
+      if (came == "failed") row("Try again", ":again", "\037permanent\037true")
+      else for (i = 1; i <= found; i++) { all++; if (mode == "both" || has[online[i]] == mode || has[online[i]] == "both") { listed++; theme(online[i]) } }
+      if (came == "here" && !listed) none = words == "" ? "Nobody has shared one yet" : "Nobody shared one by that name"
+    } else if (tab == "Collections" && open == "") {
+      for (i = 1; i <= collections; i++) {
+        size = 0
+        for (j = 1; j <= ours; j++) size += index("|" inside[j] "|", "|" collection[i] "|") > 0
+        row(safe(collection[i]) "  <span alpha=\"60%\">" size (size == 1 ? " theme" : " themes") "</span>", ":in" collection[i])
+      }
+      listed = collections; all = collections; kind = "collections"
+    } else {
+      if (open != "") { row("←  Collections", ":back"); selected = 1 }
+      for (p = 0; p < 6; p++) for (i = 1; i <= ours; i++) if (place(i) == p && belongs(i)) { theme(i); if (p < 5) listed++ }
+      if (!listed) none = tab == "Favorites" ? "Themes you star with Alt 7 are here" : tab == "Mine" ? "Themes you import are here" : "None here"
+    }
+    if (none != "") row("<span alpha=\"60%\">" none "</span>", ":wait", "\037nonselectable\037true")
+    if (tab == "Mine" && tabs) row("Import a theme…", ":import")
+
+    if (tabs) {
+      n = split("All|Favorites|Mine|Official|Community" (collections ? "|Collections" : ""), bar, "|")
+      for (i = 1; i <= n; i++) message = message (bar[i] == tab ? pill(bar[i]) : " " bar[i] " ")
+      # Rofi cuts off a message that wraps, so the lines are short.
+      message = message "&#10;"
+      if (note != "") message = message safe(note)
+      else if (came == "wait") message = message "Looking on ThemeSpace…"
+      else if (tab == "Import") message = message "Type or paste a theme\047s code or link, then Enter"
+      else if (kind != "") message = message listed " " kind
+      else message = message (listed + 0) " of " (tab == "Community" ? all + 0 : total) (open != "" ? " in " safe(open) : "") (tab == "Community" && words != "" ? " for “" safe(words) "”" : "") (mode == "both" ? "" : ", " mode)
+      if (tab == "Community" && came != "wait" && note == "") message = message " · Ctrl Enter asks for what you typed"
+      if (others != "") message = message "&#10;Also changes " safe(others)
+      message = message "&#10;<span alpha=\"60%\">Alt 1 to " n " tabs · 7 favorite · 8 import · " (tab == "Mine" && ENVIRON["HUB"] == "" ? "9 remove" : "0 light or dark") "</span>"
+      message = "<span size=\"small\">" message "</span>"
+    } else if (others != "") message = "Also changes " safe(others)
+
+    printf "\001prompt\037%s\n\001markup-rows\037true\n", tab == "Import" ? "Import" : "Theme"
+    printf "\001no-custom\037%s\n", tab == "Import" || tab == "Community" ? "false" : "true"
+    if (tabs) printf "\001use-hot-keys\037true\n"
+    # These are for the step after this one: what is typed stays for the other tabs, and not once
+    # it opened a collection or was sent.
+    printf "\001keep-filter\037%s\n", tab == "Import" || tab == "Community" || kind != "" ? "false" : "true"
+    printf "\001keep-selection\037true\n\001new-selection\037%d\n", selected
+    printf "\001data\037%s|%s|%s|%s|%s\n", tab, mode, ENVIRON["ANSWER"], open, words
+    if (message != "") printf "\001message\037%s\n", message
+    for (i = 1; i <= shown; i++) print rows[i]
+  }' - "$@" | tr '\001' '\0'

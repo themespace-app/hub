@@ -195,9 +195,10 @@ def pick(id, mode):
 
 
 class ThemespaceCommand(sublime_plugin.WindowCommand):
-    def run(self, theme, mode="both", found=None, **_):
-        # Off to the side, as it waits for every app.
-        threading.Thread(target=pick, args=(found or theme, mode)).start()
+    def run(self, theme, mode="both", found=None, searched=None, **_):
+        # What was chosen last is the theme, and a tab before it. Off to the side, as it waits
+        # for every app.
+        threading.Thread(target=pick, args=(searched or found or theme, mode)).start()
 
     def input(self, args):
         global coming
@@ -231,54 +232,6 @@ class Steps(sublime_plugin.ListInputHandler):
         return items, values.index(self.at) if self.at in values else first
 
 
-class Tabs(Steps):
-    def __init__(self, every, mode, path=()):
-        super().__init__(every, mode, path)
-        # A hub from before these has no such tabs.
-        has = {
-            "All": True,
-            "Favorites": "favorites" in every,
-            "Mine": any("mine" in theme or theme.get("own") for theme in every["themes"]),
-            "Official": any("official" in theme for theme in every["themes"]),
-            COMMUNITY: "favorites" in every,
-            COLLECTIONS: bool(every.get("collections")),
-        }
-        self.names = [name for name, is_there in has.items() if is_there]
-
-    def name(self):
-        return "tab"
-
-    def placeholder(self):
-        return "Pick a tab"
-
-    def about(self, tab):
-        if tab == COMMUNITY:
-            return "What people publish"
-        if tab == COLLECTIONS:
-            return "%d collections" % len(self.every["collections"])
-        themes = [theme for theme in themes_in(self.every, tab) if theme["id"] != "own"]
-        count = len([theme for theme in themes if self.mode == "both" or theme[self.mode]])
-        return "%d of %d" % (count, len(themes)) if count != len(themes) else "1 theme" if count == 1 else "%d themes" % count
-
-    def list_items(self):
-        items = [sublime.ListInputItem(tab, tab, annotation=self.about(tab)) for tab in self.names]
-        if "favorites" in self.every:
-            items.append(sublime.ListInputItem("Import…", IMPORT, annotation="A theme's code or link"))
-        return self.placed(items)
-
-    def next_input(self, args):
-        tab, path = args["tab"], self.path
-        self.path = ()
-        if not path:
-            # Not while someone stars a few, so they stay put.
-            arrange(self.every)
-        if tab == IMPORT:
-            return Words(self.every, self.mode, True, self.every["tried"][0])
-        if tab == COLLECTIONS:
-            return Collections(self.every, self.mode, path)
-        return Themes(self.every, self.mode, tab, path=path)
-
-
 class Collections(Steps):
     def name(self):
         return "collection"
@@ -292,16 +245,16 @@ class Collections(Steps):
 
     def next_input(self, args):
         path, self.path = self.path, ()
-        return Themes(self.every, self.mode, COLLECTIONS, args["collection"], path=path)
+        return Themes(self.every, self.mode, COLLECTIONS, args["collection"], path=path, name="found")
 
 
 class Themes(Steps):
-    def __init__(self, every, mode, tab="All", inside=None, words="", path=()):
+    def __init__(self, every, mode, tab="All", inside=None, words="", path=(), name="theme"):
         super().__init__(every, mode, path)
-        self.tab, self.inside, self.words = tab, inside, words
+        self.tab, self.inside, self.words, self.called = tab, inside, words, name
 
     def name(self):
-        return "found" if self.words else "theme"
+        return self.called
 
     def placeholder(self):
         others = self.every["others"]
@@ -339,11 +292,21 @@ class Themes(Steps):
 
     def list_items(self):
         here = themes_in(self.every, self.tab, self.inside, self.words)
-        self.themes = {theme["id"]: theme for theme in here if self.mode == "both" or theme[self.mode]}
         items = []
         if self.tab == COMMUNITY and not self.words:
             items.append(sublime.ListInputItem("Search…", SEARCH, annotation="By a theme's or an author's name"))
         first = len(items)
+        items += self.rows(here)
+        if not self.themes:
+            items.append(self.nothing(here))
+        if self.tab == COMMUNITY and self.words not in self.every["online"]:
+            self.look()
+        return self.placed(items, first)
+
+    def rows(self, here):
+        """A row for each that's for the mode someone asked for."""
+        self.themes = {theme["id"]: theme for theme in here if self.mode == "both" or theme[self.mode]}
+        items = []
         for theme in self.themes.values():
             worn = [name for name in ("light", "dark") if self.every[name] == theme["id"]]
             only = theme["note"] if "note" in theme else "" if theme["light"] and theme["dark"] else "Only light" if theme["light"] else "Only dark"
@@ -351,11 +314,7 @@ class Themes(Steps):
             star = "★" if theme["id"] in self.every.get("favorites", ()) else ""
             kind = (sublime.KIND_ID_COLOR_BLUISH, "●", "On") if worn else sublime.KIND_AMBIGUOUS
             items.append(sublime.ListInputItem(theme["name"], theme["id"], annotation=(note + "  " + star).strip(), kind=kind))
-        if not self.themes:
-            items.append(self.nothing(here))
-        if self.tab == COMMUNITY and self.words not in self.every["online"]:
-            self.look()
-        return self.placed(items, first)
+        return items
 
     def look(self):
         """Asks what people publish, and shows it here if someone still waits for it."""
@@ -417,7 +376,7 @@ class Themes(Steps):
 
     def next_input(self, args):
         path, self.path = self.path, ()
-        return Words(self.every, self.mode, False, path[0] if path else "", path[1:]) if args.get("theme") == SEARCH and not self.words else None
+        return Words(self.every, self.mode, False, path[0] if path else "", path[1:]) if args.get("found") == SEARCH and not self.words else None
 
     def preview(self, id):
         """The colors of the one that's chosen, as the list itself can't show any, and the keys."""
@@ -430,9 +389,65 @@ class Themes(Steps):
             keys.append(STAR_KEY + ": favorite")
         if self.can_remove(theme):
             keys.append("Alt+Enter: remove")
-        keys.append("Backspace: back")
+        if self.here():
+            keys.append("Backspace: back")
         swatches = "".join('<span style="color:%s">████</span>' % colors[name] for name in SWATCHES) + "<br>" if colors else ""
         return sublime.Html(swatches + " · ".join(keys))
+
+
+class Tabs(Themes):
+    """The first list: the tabs, and every theme under them, so typing a name finds it here."""
+
+    def __init__(self, every, mode, path=()):
+        super().__init__(every, mode, path=path)
+        # A hub from before these has no such tabs.
+        has = {
+            "All": True,
+            "Favorites": "favorites" in every,
+            "Mine": any("mine" in theme or theme.get("own") for theme in every["themes"]),
+            "Official": any("official" in theme for theme in every["themes"]),
+            COMMUNITY: "favorites" in every,
+            COLLECTIONS: bool(every.get("collections")),
+        }
+        self.names = [name for name, is_there in has.items() if is_there]
+
+    def name(self):
+        return "theme"
+
+    def here(self):
+        return []
+
+    def validate(self, id, event=None):
+        return id == IMPORT or id in self.names or super().validate(id, event)
+
+    def about(self, tab):
+        if tab == COMMUNITY:
+            return "What people publish"
+        if tab == COLLECTIONS:
+            return "%d collections" % len(self.every["collections"])
+        themes = [theme for theme in themes_in(self.every, tab) if theme["id"] != "own"]
+        count = len([theme for theme in themes if self.mode == "both" or theme[self.mode]])
+        return "%d of %d" % (count, len(themes)) if count != len(themes) else "1 theme" if count == 1 else "%d themes" % count
+
+    def list_items(self):
+        items = [sublime.ListInputItem(tab, tab, annotation=self.about(tab)) for tab in self.names]
+        if "favorites" in self.every:
+            items.append(sublime.ListInputItem("Import…", IMPORT, annotation="A theme's code or link"))
+        return self.placed(items + self.rows(themes_in(self.every, "All")))
+
+    def next_input(self, args):
+        tab, path = args["theme"], self.path
+        self.path = ()
+        if not path:
+            # Not while someone stars a few, so they stay put.
+            arrange(self.every)
+        if tab == IMPORT:
+            return Words(self.every, self.mode, True, self.every["tried"][0])
+        if tab not in self.names:
+            return None
+        if tab == COLLECTIONS:
+            return Collections(self.every, self.mode, path)
+        return Themes(self.every, self.mode, tab, path=path, name="found")
 
 
 class Words(sublime_plugin.TextInputHandler):
@@ -461,7 +476,7 @@ class Words(sublime_plugin.TextInputHandler):
         path, self.path = self.path, ()
         self.text = args[self.name()]
         words = plain(self.text).strip()
-        return Bringing(self.every, self.mode, words) if self.is_import else Themes(self.every, self.mode, COMMUNITY, words=words, path=path)
+        return Bringing(self.every, self.mode, words) if self.is_import else Themes(self.every, self.mode, COMMUNITY, words=words, path=path, name="searched")
 
 
 class Bringing(Steps):
@@ -472,7 +487,7 @@ class Bringing(Steps):
         self.text = text
 
     def name(self):
-        return "theme"
+        return "found"
 
     def list_items(self):
         aside(self.every["act"].bring, self.text, self.done)

@@ -301,13 +301,13 @@ def typed(start, find="dracula", leave="Escape"):
 
 def neovim(tried, pane):
     pane.keys(":ThemeSpace", "Enter")
-    pane.wait("Also changes Alacritty")
+    pane.wait("also for Alacritty")
     picture("neovim", pane)
     pane.keys("q")
-    pane.gone("Also changes Alacritty")
+    pane.gone("also for Alacritty")
     assert tried.worn() == "nord", "leaving changed it"
     pane.keys(":ThemeSpace", "Enter")
-    pane.wait("Also changes Alacritty")
+    pane.wait("also for Alacritty")
     pane.keys("/Dracula", "Enter")
     time.sleep(0.5)
     picture("neovim", pane, "found")
@@ -383,6 +383,8 @@ def tmux(tried, pane):
             pane.keys("q")
             pane.gone("also changes Alacritty")
             assert tried.worn() == "nord", "leaving changed it"
+    pane.keys("1")
+    pane.wait("Nord")
     pane.keys("/")
     pane.wait("Find a theme")
     pane.keys("dracula", "Enter")
@@ -396,12 +398,16 @@ def lazygit(tried, pane):
     for find in (False, True):
         pane.keys("M-t")
         pane.wait("for the whole group")
+        if not find:
+            picture("lazygit", pane, "tabs")
+        # All, and the last one from a tab that isn't the first.
+        pane.keys("4" if find else "1")
         pane.wait("Nord")
         assert "no value" not in pane.text(), "a row that's no theme"
         if not find:
             picture("lazygit", pane)
             pane.keys("Escape")
-            pane.gone("for the whole group")
+            pane.gone("Nord")
             assert tried.worn() == "nord", "leaving changed it"
     pane.keys("/", "Dracula", "Enter")
     time.sleep(0.6)

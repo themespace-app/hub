@@ -15,14 +15,14 @@
   },
   "tmux": {
     "repository": "https://github.com/themespace-app/tmux-themespace",
-    "commit": "38abf9d74ed80462fee056bbbeb521eaaa27ba3b",
+    "commit": "ee08844f6fcf669bee75a139b314695915e7f29d",
     "files": [
       "themespace.sh"
     ]
   },
   "rofi": {
     "repository": "https://github.com/themespace-app/rofi-themespace",
-    "commit": "e2ab152e5a28e3cd04d0d21f091d33c6a1fb07ff",
+    "commit": "aed27e5db97f054d04d2385b90d52a1d8a46dc76",
     "files": [
       "themespace"
     ]
@@ -57,7 +57,7 @@
   },
   "sublime": {
     "repository": "https://github.com/themespace-app/sublime-themespace",
-    "commit": "67e1bf6603c5d372abe5bd5bb1b10d9b63539ea4",
+    "commit": "e223ee84dc358eb9fb9d6e975b482b49ae2401df",
     "files": [
       "themespace.py",
       "ThemeSpace.sublime-commands",
