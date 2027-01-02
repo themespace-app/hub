@@ -965,8 +965,8 @@ pub mod tests {
         let new = read(s.config.join("smartgit/26.1/light-patch.theme"));
         assert!(old == "# mine\n" && new.contains("background1="));
         let vault = s.home.join("Notes/.obsidian");
-        assert!(read(vault.join("appearance.json")).contains("\"cssTheme\": \"ThemeSpace hub\""));
-        assert!(vault.join("themes/ThemeSpace hub/manifest.json").exists());
+        assert!(read(vault.join("appearance.json")).contains("\"cssTheme\": \"ThemeSpace Hub\""));
+        assert!(vault.join("themes/ThemeSpace Hub/manifest.json").exists());
         let session = s.state.join("gitcomet/session.json");
         assert!(read(session.clone()).contains(r#""theme_mode":"themespace_hub_dark""#));
         for id in ["smartgit", "obsidian", "gitcomet"] {
@@ -1617,7 +1617,7 @@ pub mod tests {
         follow(&s, app("obsidian"), Some(&pair("nord", "nord"))).unwrap();
         let theme = s
             .home
-            .join("Notes/.obsidian/themes/ThemeSpace hub/theme.css");
+            .join("Notes/.obsidian/themes/ThemeSpace Hub/theme.css");
         assert!(fs::metadata(theme).unwrap().modified().unwrap() > since);
     }
 

@@ -72,7 +72,7 @@ jobs:
       - name: Try it on macOS
         if: runner.os == 'macOS'
         run: |
-          brew install -q bat lazygit starship k9s zellij
+          brew install -q bat lazygit starship k9s zellij cliclick
           brew install -q --cask visual-studio-code zed
           hdiutil attach -quiet -mountpoint /tmp/hub packaging/out/*.dmg
           cp -R "/tmp/hub/ThemeSpace Hub.app" /Applications/

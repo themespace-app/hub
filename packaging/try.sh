@@ -38,17 +38,14 @@ if [ "$(uname)" = Darwin ]; then
   open -a "ThemeSpace Hub"
   sleep 12
   screencapture -x "$pictures/mac.png"
+  # Its second page but one, with the apps it found. It gets hardly any PATH when it's opened so.
+  cliclick c:42,210 && sleep 2 && screencapture -x "$pictures/mac-apps.png" || true
   pgrep -fl "themespace" || failed+=("the window")
 else
   powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
   "$(dirname "$hub")/themespace-hub.exe" 2> "$pictures/said.txt" &
   sleep 12
-  powershell -NoProfile -Command "
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    \$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    \$p = New-Object System.Drawing.Bitmap \$b.Width, \$b.Height
-    [System.Drawing.Graphics]::FromImage(\$p).CopyFromScreen(\$b.Location, [System.Drawing.Point]::Empty, \$b.Size)
-    \$p.Save('$(cygpath -w "$pictures")\\windows.png')"
+  powershell -NoProfile -File "$(cygpath -w "$(dirname "$0")/pictures.ps1")" "$(cygpath -w "$pictures")"
   cat "$pictures/said.txt"
   tasklist | grep -i themespace || failed+=("the window")
 fi

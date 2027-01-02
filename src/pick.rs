@@ -248,7 +248,7 @@ struct Here<'a> {
 fn here<'a>(board: &'a Board, id: &str) -> Result<Here<'a>, Error> {
     let Some(app) = board.app(id).filter(|app| app.by_hub) else {
         let name = crate::apps::name_of(id);
-        return problem(format!("{name} isn't in the ThemeSpace hub."));
+        return problem(format!("{name} isn't in ThemeSpace Hub."));
     };
     Ok(Here {
         item: app.group.clone().unwrap_or_else(|| id.to_owned()),

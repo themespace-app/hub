@@ -42,7 +42,7 @@ pub struct Command {
 }
 
 /// The one the hub gives an app, in place of any theme's own name.
-pub const HUB: &str = "ThemeSpace hub";
+pub const HUB: &str = "ThemeSpace Hub";
 
 impl Plan {
     /// The first file, which is the theme if it has one of its own.
