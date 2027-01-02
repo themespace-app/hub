@@ -8,7 +8,7 @@
   },
   "vim": {
     "repository": "https://github.com/themespace-app/vim-themespace",
-    "commit": "a692a5fff0dd31dc1fccbe5fae7432dc30b7c242",
+    "commit": "2b46c1f7df29dc4ee6978149314da18524a26367",
     "files": [
       "plugin/themespace.vim"
     ]
@@ -66,7 +66,7 @@
   },
   "obsidian": {
     "repository": "https://github.com/themespace-app/obsidian-themespace",
-    "commit": "a7ec6a37749ea0dc62f20fc930d6f708af44f6a7",
+    "commit": "471fe6eadd7766f79fd4a615cc6a255cef213c4c",
     "files": [
       "main.js",
       "manifest.json"
@@ -74,7 +74,7 @@
   },
   "opencode": {
     "repository": "https://github.com/themespace-app/opencode-themespace",
-    "commit": "c257100a9abef2328755ac2f57569bc7ed5b5909",
+    "commit": "08c409517dd9219e41d8829ef72852c1da5b8d1e",
     "files": [
       "package.json",
       "tui.js"
@@ -82,7 +82,7 @@
   },
   "claude": {
     "repository": "https://github.com/themespace-app/claude-code-themespace",
-    "commit": "2cc8c02984d652461cdc8732b7cfc41395e11434",
+    "commit": "7f4766913c95927595c033f6c5f33975131c38af",
     "files": [
       ".claude-plugin/plugin.json",
       "hooks/hooks.json",
@@ -91,7 +91,7 @@
   },
   "zellij": {
     "repository": "https://github.com/themespace-app/zellij-themespace",
-    "commit": "48a5ce25e1b7dcea3f540e4fe763452d038c0266",
+    "commit": "395054865192f9568dc19b9bc651b4f10a7656b4",
     "files": [
       "themespace.wasm"
     ]
