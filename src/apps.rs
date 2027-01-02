@@ -1125,6 +1125,13 @@ fn bat(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
     let program = s
         .which("bat")
         .ok_or_else(|| Error("bat isn't installed.".to_owned()))?;
+    // An older one doesn't know a light and a dark theme, and won't run at all with both.
+    let is_old = version(s, "bat").is_some_and(|version| version < (0, 25));
+    let mode = match darkest(theme, mode)? {
+        _ if !is_old => mode,
+        Appearance::Light => Mode::Light,
+        Appearance::Dark => Mode::Dark,
+    };
     let build = |why: &str| Command {
         run: vec![program.clone(), "cache".into(), "--build".into()],
         why: why.to_owned(),
@@ -1612,6 +1619,25 @@ mod tests {
             fs::create_dir_all(s.windows[0].join("Alacritty")).unwrap();
             fs::write(s.windows[0].join(format!("Alacritty/Alacritty.{icon}")), "").unwrap();
             assert!(app("alacritty").is_here(&s), "{os:?}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_bat_from_before_it_had_two_themes_gets_one() {
+        let theme = &Theme::all()[0];
+        for (version, has_two) in [("0.24.0", false), ("0.25.0", true)] {
+            let home = tempfile::tempdir().unwrap();
+            let s = computer(home.path(), Os::Linux, &["bat"]);
+            let bat = home.path().join("bin/bat");
+            fs::write(&bat, format!("#!/bin/sh\necho bat {version}\n")).unwrap();
+            let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+            fs::set_permissions(&bat, mode).unwrap();
+            let app = APPS.iter().find(|app| app.id == "bat").unwrap();
+            let plan = (app.plan)(&s, theme, Mode::System, home.path()).unwrap();
+            let settings = &plan.changes.last().unwrap().content;
+            assert_eq!(settings.contains("--theme-light"), has_two, "{settings}");
+            assert!(settings.contains("--theme="));
         }
     }
 
