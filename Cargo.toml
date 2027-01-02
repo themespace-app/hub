@@ -47,7 +47,7 @@ publisher = "ThemeSpace"
 description = "One theme for all your apps"
 category = "Utility"
 license-file = "LICENSE"
-before-packaging-command = "cargo build --release --locked"
+before-packaging-command = "bash packaging/build.sh"
 binaries = [{ path = "themespace-hub", main = true }, { path = "themespace" }]
 icons = ["packaging/icon.png", "packaging/icon.ico", "packaging/icon.icns"]
 out-dir = "packaging/out"

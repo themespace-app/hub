@@ -52,6 +52,10 @@
 
 ## Verify
 
+`.github/workflows/packages.yml` builds the packages for every pull request, installs each on its own
+system, themes real apps with it, asks those apps whether they see the theme, takes it back, and keeps
+a picture of the open window.
+
 - Each package is installed on its own system, opens, themes one real app and takes it back.
 - An app that isn't on a system isn't offered there.
 
