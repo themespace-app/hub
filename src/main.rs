@@ -236,12 +236,14 @@ struct Listed {
 }
 
 fn apps(system: &System, json: bool) {
-    let list = APPS.each_ref().map(|app| Listed {
+    let offered = APPS.iter().filter(|app| app.on.contains(&system.os));
+    let list = offered.map(|app| Listed {
         id: app.id,
         name: app.name,
         found: app.is_here(system),
         wearing: None,
     });
+    let list: Vec<_> = list.collect();
     if json {
         return print(&list[..]);
     }
@@ -253,12 +255,14 @@ fn apps(system: &System, json: bool) {
 
 fn status(system: &System, json: bool) -> Result<(), Error> {
     let mut wearing = applied(system)?;
-    let list = APPS.each_ref().map(|app| Listed {
+    let offered = APPS.iter().filter(|app| app.on.contains(&system.os));
+    let list = offered.map(|app| Listed {
         id: app.id,
         name: app.name,
         found: app.is_here(system),
         wearing: wearing.remove(app.id),
     });
+    let list: Vec<_> = list.collect();
     if json {
         print(&list[..]);
         return Ok(());

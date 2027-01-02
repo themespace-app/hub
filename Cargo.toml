@@ -22,7 +22,7 @@ name = "themespace-hub"
 path = "src/bin/themespace-hub.rs"
 
 [dependencies]
-eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 jiff = { version = "0.2", default-features = false, features = ["std"] }
 lexopt = "0.3"
@@ -35,6 +35,13 @@ toml_edit = "0.25"
 themespace = { version = "0.1.0", path = "core/rust/themespace", features = ["online"] }
 themespace-egui = { version = "0.1.0", path = "core/rust/themespace-egui", default-features = false }
 zip = { version = "8", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "wayland", "x11"] }
+
+# Metal and DirectX. Windows without a graphics driver, like one seen from afar, has no OpenGL.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+eframe = { version = "0.38", default-features = false, features = ["wgpu"] }
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }

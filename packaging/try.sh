@@ -40,6 +40,7 @@ if [ "$(uname)" = Darwin ]; then
   screencapture -x "$pictures/mac.png"
   pgrep -fl "themespace" || failed+=("the window")
 else
+  powershell -NoProfile -Command "(New-Object -ComObject Shell.Application).MinimizeAll()"
   "$(dirname "$hub")/themespace-hub.exe" 2> "$pictures/said.txt" &
   sleep 12
   powershell -NoProfile -Command "

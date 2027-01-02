@@ -110,8 +110,17 @@ pub fn open(system: System, server: &str) -> Result<(), Error> {
         });
         Ok(Box::new(window) as Box<dyn eframe::App>)
     };
-    eframe::run_native("themespace-hub", options, Box::new(start))
-        .map_err(|error| Error(format!("Couldn't open a window: {error}")))
+    eframe::run_native("themespace-hub", options, Box::new(start)).map_err(|error| {
+        let text = format!("Couldn't open a window: {error}");
+        // Opened from a menu there, nobody sees what it writes.
+        #[cfg(not(target_os = "linux"))]
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title("ThemeSpace Hub")
+            .set_description(&text)
+            .show();
+        Error(text)
+    })
 }
 
 /// The only window of the hub, for as long as this is kept. "Open hub" in an app starts the

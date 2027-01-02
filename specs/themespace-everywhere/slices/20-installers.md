@@ -35,6 +35,8 @@
   Homebrew, MacPorts, Cargo and people themselves use.
 - **On Windows the plugins for terminals aren't put in.** They're written for a path without `\`, and
   some for a Unix shell. VS Code's panel works there. The hub doesn't promise the others.
+- **The window is drawn with Metal and DirectX there**, and with OpenGL on Linux. Windows has no OpenGL
+  without a graphics driver, as on a remote desktop.
 - Logos come from the hub there, as there's no folder of icons to read.
 
 ## Order
