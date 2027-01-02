@@ -487,7 +487,8 @@ fn obsidian_on(list: Option<&str>) -> Option<String> {
     serde_json::to_string_pretty(&on).ok()
 }
 
-#[cfg(test)]
+// Their computer is a pretend Linux one.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::follow::tests::computer;

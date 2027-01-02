@@ -8,6 +8,7 @@ description = "Put a ThemeSpace theme on your apps with one command, and take it
 repository = "https://github.com/themespace-app/hub"
 homepage = "https://themespace.app"
 readme = "README.md"
+default-run = "themespace"
 keywords = ["theme", "terminal", "color", "cli"]
 
 [[bin]]
@@ -15,6 +16,10 @@ name = "themespace"
 path = "src/main.rs"
 # Its docs would have the library's name.
 doc = false
+
+[[bin]]
+name = "themespace-hub"
+path = "src/bin/themespace-hub.rs"
 
 [dependencies]
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
@@ -33,3 +38,16 @@ zip = { version = "8", default-features = false, features = ["deflate-flate2-zli
 
 [dev-dependencies]
 egui_kittest = { version = "0.38", features = ["wgpu"] }
+
+# What someone downloads: `cargo packager --release`, on each system for itself.
+[package.metadata.packager]
+product-name = "ThemeSpace Hub"
+identifier = "app.themespace.hub"
+publisher = "ThemeSpace"
+description = "One theme for all your apps"
+category = "Utility"
+license-file = "LICENSE"
+before-packaging-command = "cargo build --release --locked"
+binaries = [{ path = "themespace-hub", main = true }, { path = "themespace" }]
+icons = ["packaging/icon.png", "packaging/icon.ico", "packaging/icon.icns"]
+out-dir = "packaging/out"

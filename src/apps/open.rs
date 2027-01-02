@@ -544,7 +544,8 @@ pub fn eza(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Erro
     Ok(plan(theme, Vec::new(), (eza_file(s), text)))
 }
 
-#[cfg(test)]
+// Their computer is a pretend Linux one.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

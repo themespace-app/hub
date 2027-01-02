@@ -82,7 +82,8 @@ pub fn open(system: System, server: &str) -> Result<(), Error> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("ThemeSpace hub")
-            .with_app_id("app.themespace.hub")
+            // As its entry in the menu is called, which has the icon.
+            .with_app_id("themespace-hub")
             .with_inner_size([1100.0, 750.0])
             .with_min_inner_size([360.0, 420.0]),
         ..Default::default()
@@ -1337,5 +1338,6 @@ impl eframe::App for Window {
     }
 }
 
-#[cfg(test)]
+// Their computer is a pretend Linux one.
+#[cfg(all(test, unix))]
 mod tests;
