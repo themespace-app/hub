@@ -43,6 +43,9 @@ eframe = { version = "0.38", default-features = false, features = ["glow", "wayl
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 eframe = { version = "0.38", default-features = false, features = ["wgpu"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [build-dependencies]
 winresource = { version = "0.1", default-features = false }
 

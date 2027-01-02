@@ -3228,6 +3228,7 @@ dependencies = [
  "image",
  "jiff",
  "lexopt",
+ "libc",
  "resvg",
  "rfd",
  "serde",
