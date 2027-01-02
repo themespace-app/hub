@@ -36,7 +36,7 @@
   },
   "yazi": {
     "repository": "https://github.com/themespace-app/themespace.yazi",
-    "commit": "faff2f51da16c7b77e9ca9cbb32d2ef2532f5f91",
+    "commit": "319125bbd848529f4276503f4d8f1b7126bceef4",
     "files": [
       "main.lua"
     ]
