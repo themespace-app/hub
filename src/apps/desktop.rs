@@ -151,7 +151,7 @@ pub fn obsidian_again(s: &System, app: &App) -> Result<(), Error> {
 }
 
 fn sublime_folder(s: &System) -> PathBuf {
-    s.config.join("sublime-text/Packages/User")
+    s.folder("sublime-text").join("Packages/User")
 }
 
 pub fn sublime_file(s: &System) -> PathBuf {

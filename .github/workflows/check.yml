@@ -51,8 +51,7 @@ jobs:
           persist-credentials: false
           submodules: recursive
       - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
-      # Not the tests, as some of what they share is only used on Linux.
-      - run: cargo clippy --locked -- -D warnings
+      - run: cargo clippy --locked --all-targets -- -D warnings
         if: success() || failure()
       - run: cargo test --locked --no-fail-fast
         if: success() || failure()

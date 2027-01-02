@@ -300,8 +300,8 @@ pub fn leave_address(s: &System) -> Result<(), Error> {
 }
 
 pub fn pick(s: &System, args: &Args) -> Result<ExitCode, Error> {
-    let folder =
-        Hub::folder().ok_or_else(|| Error("The hub only works on Linux for now.".to_owned()))?;
+    let folder = Hub::folder()
+        .ok_or_else(|| Error("The hub needs a home folder, and there is none here.".to_owned()))?;
     let hub = Hub::new(&folder, "Hub");
     if let Some([id]) = args.app.as_deref()
         && let Err(error) = here(&hub.board()?, id)
@@ -565,7 +565,7 @@ fn collections(args: &Args) -> Vec<Value> {
     all.collect()
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub fn lines_for(s: &System, hub: &Hub, id: &str, tab: &str) -> Vec<String> {
     let board = hub.board().unwrap();
     let here = here(&board, id).unwrap();

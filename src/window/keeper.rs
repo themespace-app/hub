@@ -328,12 +328,12 @@ impl Keeper {
     }
 
     /// As after a crash, which puts nothing back.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn forget_saved(&mut self) {
         self.saved.clear();
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn look_now(&mut self) {
         self.looked = None;
         self.look_inside.store(true, Relaxed);

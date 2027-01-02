@@ -265,25 +265,25 @@ impl History {
         self.is_news = true;
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn count(&self) -> usize {
         self.kept.entries.len()
     }
 
     /// How it says the Board is, and how it was after the entry it's at.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn boards(&self) -> (&[Piece], &[Piece]) {
         let now = self.kept.now.as_deref().unwrap_or_default();
         (now, self.after(self.kept.undone))
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn undone(&self) -> usize {
         self.kept.undone
     }
 
     /// The icons of each entry's changes.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn signs(&self) -> Vec<Vec<Sign>> {
         let entries = self.kept.entries.iter().enumerate();
         let did = entries.map(|(i, entry)| differences(&entry.before, self.after(i)));
@@ -291,7 +291,7 @@ impl History {
             .collect()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn entries(&mut self) -> &mut Vec<Entry> {
         &mut self.kept.entries
     }
@@ -329,7 +329,7 @@ fn swapped(board: &[Piece], from: &[Piece], to: &[Piece]) -> Option<Vec<Piece>> 
     Some(rest)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub fn same_board(a: &[Piece], b: &[Piece]) -> bool {
     a.len() == b.len() && without(a, b).is_empty()
 }

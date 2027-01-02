@@ -18,10 +18,30 @@
   nobody else can open.
 - **Nothing is released without the owner's yes.** Until then the website says "Coming soon".
 
+## On macOS and Windows
+
+- **The shared folder is the same on every system**: `themespace` in `XDG_DATA_HOME`, or in
+  `~/.local/share`. Every app plugin already looks there, so none needs a new version. With it,
+  every app that has a ThemeSpace panel shows its hub row on those systems too.
+- **Each app says which systems it's offered on** (`App::on`), and an app that says nothing of a
+  system isn't offered there. One is added only after its own docs or source said where its settings
+  are on that system. `System::folder` has those places, and its tests run on every system.
+- **First come the apps that read their files again by themselves**, or each time they run. An
+  app the hub has to signal, paint, ask or restart needs to know what's open, which comes
+  after. So nothing there says "at once" and isn't.
+- **An app with a window counts as here** when it's in Applications on a Mac, or in the Start menu
+  on Windows, as few of those have a command.
+- **A Mac app opened from Finder gets hardly any `PATH`**, so the hub adds the folders
+  Homebrew, MacPorts, Cargo and people themselves use.
+- **On Windows the plugins for terminals aren't put in.** They're written for a path without `\`, and
+  some for a Unix shell. VS Code's panel works there. The hub doesn't promise the others.
+- Logos come from the hub there, as there's no folder of icons to read.
+
 ## Order
 
 1. Linux packages (built, and the AppImage's window opened)
-2. The tests run on macOS and Windows, but for those with a pretend Linux computer
+2. The tests run on macOS and Windows, but for those with a pretend Linux computer, which
+   Windows can't have
 3. The hub opens on macOS and Windows. What's Linux's own now:
    - the shared folder (`Hub::folder` in core)
    - which apps are open, and closing them (`/proc`)

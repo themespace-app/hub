@@ -231,7 +231,7 @@ pub fn in_place_of(text: &str, counts: impl Fn(&str) -> bool, line: &str) -> Str
 
 /// Its settings are YAML, and only what's under `gui` changes.
 pub fn lazygit(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Error> {
-    let path = s.config.join("lazygit/config.yml");
+    let path = s.folder("lazygit").join("config.yml");
     let text = read(&path)?.unwrap_or_default();
     let of = |asked, key: &str| {
         let text = templates::file("lazygit", theme, single(mode).unwrap_or(asked)).content;

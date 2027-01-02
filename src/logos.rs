@@ -18,10 +18,23 @@ pub enum Logo {
     Picture(RgbaImage),
 }
 
-/// Those that come without one.
+/// Those that come without one, and those a Mac and Windows have where this doesn't look.
 fn ours(app: &str) -> Option<&'static [u8]> {
     Some(match app {
+        "alacritty" => include_bytes!("../logos/alacritty.svg"),
         "bat" => include_bytes!("../logos/bat.svg"),
+        "claude" => include_bytes!("../logos/claude.svg"),
+        "cursor" => include_bytes!("../logos/cursor.svg"),
+        "k9s" => include_bytes!("../logos/k9s.png"),
+        "lazydocker" => include_bytes!("../logos/lazydocker.png"),
+        "lazygit" => include_bytes!("../logos/lazygit.png"),
+        "sublime" => include_bytes!("../logos/sublime.png"),
+        "vim" => include_bytes!("../logos/vim.svg"),
+        "vscode" => include_bytes!("../logos/vscode.png"),
+        "vscodium" => include_bytes!("../logos/vscodium.png"),
+        "wezterm" => include_bytes!("../logos/wezterm.svg"),
+        "yazi" => include_bytes!("../logos/yazi.png"),
+        "zed" => include_bytes!("../logos/zed.png"),
         "gitui" => include_bytes!("../logos/gitui.svg"),
         "micro" => include_bytes!("../logos/micro.svg"),
         "opencode" => include_bytes!("../logos/opencode.png"),
@@ -207,6 +220,10 @@ mod tests {
                 .all(|app| !app.icons.is_empty() || app.id != "ghostty")
         );
         assert!(hub().is_some());
+        // A Mac and Windows have no icons where this looks.
+        for app in APPS.iter().filter(|app| app.on.len() > 1) {
+            assert!(find(&s, app.id).is_some(), "{}", app.id);
+        }
     }
 
     #[test]

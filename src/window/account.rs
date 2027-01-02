@@ -152,7 +152,7 @@ impl Account {
     }
 
     /// Whether it's done for now.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn is_calm(&self) -> bool {
         self.login.is_none() || self.busy.is_none() && self.next > Instant::now()
     }

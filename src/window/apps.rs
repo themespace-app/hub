@@ -56,7 +56,7 @@ fn ending(ui: &Ui, path: &str, room: f32, look: &Look) -> String {
 impl Window {
     /// Looks for apps it could add.
     pub(super) fn find_apps(&mut self) {
-        let here = |app: &&App| self.board.app(app.id).is_none() && (app.found)(&self.system);
+        let here = |app: &&App| self.board.app(app.id).is_none() && app.is_here(&self.system);
         self.found = APPS
             .iter()
             .filter(here)
@@ -126,7 +126,7 @@ impl Window {
         title(ui, row, [app.name, &about], None, right, look);
         // All of it, for someone who asks.
         let mut whole = format!("Changes its theme in {file}");
-        for note in app.notes() {
+        for note in app.notes(&self.system) {
             whole = format!("{}. {note}", whole.trim_end_matches('.'));
         }
         spoken(ui, row.with_max_x(at.left()), "about", whole.clone()).on_hover_text(whole);
@@ -311,7 +311,7 @@ impl Window {
             (Some(_), _) => format!("It still has the theme it had in {file}"),
             (None, _) => format!("Nothing is changed yet. A theme goes in {file}"),
         });
-        lines.extend(known.notes().map(str::to_owned));
+        lines.extend(known.notes(&self.system).map(str::to_owned));
         lines
     }
 }

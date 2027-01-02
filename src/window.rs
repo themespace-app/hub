@@ -41,7 +41,7 @@ use themespace_egui::apply;
 use crate::{
     apps::App,
     pick::{self, Note},
-    system::{self, System},
+    system::{self, Os, System},
 };
 use account::Account;
 use board::Drag;
@@ -61,12 +61,13 @@ const TOAST: Duration = Duration::from_secs(8);
 
 pub fn open(system: System, server: &str) -> Result<(), Error> {
     let Some(folder) = Hub::folder() else {
-        return Err(Error("The hub only works on Linux for now.".to_owned()));
+        return Err(Error(
+            "The hub needs a home folder, and there is none here.".to_owned(),
+        ));
     };
-    if ["DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"]
-        .iter()
-        .all(|name| system::variable(name).is_none())
-    {
+    let is_shown = |name: &&str| system::variable(name).is_some();
+    let screens = ["DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"];
+    if system.os == Os::Linux && !screens.iter().any(is_shown) {
         return Err(Error(
             "The hub is a window, and there's no desktop here to show it.".to_owned(),
         ));

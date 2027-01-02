@@ -7,7 +7,7 @@ use toml_edit::DocumentMut;
 use super::{Change, Plan, darkest, single, version};
 use crate::{
     files::mode_name,
-    system::{System, read},
+    system::{Os, System, read},
     templates,
 };
 
@@ -52,7 +52,10 @@ pub fn kitty(s: &System, theme: &Theme, mode: Mode, _: &Path) -> Result<Plan, Er
 }
 
 pub fn alacritty_file(s: &System) -> PathBuf {
-    let usual = s.config.join("alacritty/alacritty.toml");
+    let usual = s.folder("alacritty").join("alacritty.toml");
+    if s.os == Os::Windows {
+        return usual;
+    }
     let places = [
         usual.clone(),
         s.config.join("alacritty.toml"),
